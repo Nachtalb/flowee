@@ -27,6 +27,17 @@ CREATE TABLE tui_files (id TEXT PRIMARY KEY, data TEXT NOT NULL, ts INTEGER NOT 
 CREATE TABLE tui_state (k TEXT PRIMARY KEY, v TEXT NOT NULL);`,
   // agents created with the project key (src/core/agents.ts); `secret`: the SHA-256 hex of an own secret (strict mode)
   "CREATE TABLE agents (name TEXT PRIMARY KEY, role TEXT NOT NULL, paused INTEGER NOT NULL DEFAULT 0, secret TEXT, created INTEGER NOT NULL);",
+  // rows read are billed: the pruning by age, a ticket's answers, the inbox by status and the open tickets of the
+  // mirror read what they find, not the whole table (docs/webhooks.md, "Storage rows read")
+  `CREATE INDEX idem_ts ON idem (ts);
+CREATE INDEX updates_ts ON updates (ts);
+CREATE INDEX deliveries_ts ON deliveries (ts);
+CREATE INDEX tui_frames_ts ON tui_frames (ts);
+CREATE INDEX tui_files_ts ON tui_files (ts);
+CREATE INDEX answers_n ON answers (n);
+CREATE INDEX answers_ts ON answers (ts);
+CREATE INDEX inbox_status ON inbox (status, ts);
+CREATE INDEX mirror_open ON mirror (n) WHERE json_extract(issue, '$.open');`,
 ];
 
 export const TABLES = ["claims", "origins", "handed", "answers", "entered", "inbox", "messages", "idem", "updates", "meta", "postponed", "albums", "mirror", "deliveries", "hook_events", "tui_messages", "tui_log", "tui_frames", "tui_files", "tui_state", "agents"];

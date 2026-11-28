@@ -41,6 +41,7 @@ export class InstanceHost implements InstanceApi {
   readonly store: Store;
   private plain?: Map<string, string>;
   private reg?: StoredRegistry;
+  private invitesPruned = 0;
   private cfg!: InstanceConfig;
 
   constructor(
@@ -54,6 +55,8 @@ export class InstanceHost implements InstanceApi {
     this.store.exec("CREATE TABLE IF NOT EXISTS updates (bot TEXT NOT NULL, id INTEGER NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (bot, id))");
     this.store.exec("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)");
     this.store.exec("CREATE TABLE IF NOT EXISTS pending (code TEXT PRIMARY KEY, doc TEXT NOT NULL, expect TEXT, ts INTEGER NOT NULL)");
+    // the minute's pruning by age reads what it deletes, not the whole table
+    this.store.exec("CREATE INDEX IF NOT EXISTS sessions_ts ON sessions (ts); CREATE INDEX IF NOT EXISTS updates_ts ON updates (ts); CREATE INDEX IF NOT EXISTS pending_ts ON pending (ts);");
   }
 
   // ---- secrets and registry ----
@@ -875,7 +878,11 @@ export class InstanceHost implements InstanceApi {
     this.store.exec("DELETE FROM sessions WHERE ts < ?", Date.now() - 7 * 24 * 3600e3);
     this.store.exec("DELETE FROM updates WHERE ts < ?", Date.now() - 7 * 24 * 3600e3);
     this.store.exec("DELETE FROM pending WHERE ts <= ?", Date.now() - TTL);
-    this.store.exec("DELETE FROM kv WHERE k LIKE 'invite:%' AND json_extract(v, '$.ts') <= ?", Date.now() - TTL);
+    // expired invites are refused when redeemed; removing them reads every live one, so once an hour
+    if (Date.now() - this.invitesPruned >= 3600e3) {
+      this.store.exec("DELETE FROM kv WHERE k >= 'invite:' AND k < 'invite;' AND json_extract(v, '$.ts') <= ?", Date.now() - TTL);
+      this.invitesPruned = Date.now();
+    }
     return done;
   }
 }

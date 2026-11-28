@@ -123,6 +123,32 @@ safety net that wakes an object whose alarm was never set (a fresh deploy) or fa
 workspace its visit makes no tracker call. Trade-off: alarms are per workspace and exact; a cron is one global tick
 that reaches every workspace. Making the cron rarer would slow the polling fallback by the same factor.
 
+## Storage rows read
+
+Cloudflare bills a Durable Object's storage by the rows its queries read; the free plan allows 5,000,000 rows read
+a day for the whole account, and at the cap every workspace on it stops until midnight UTC. Each call reads what it
+finds through an index, never a whole table that grows with use (closed tickets the board keeps, handled chat
+updates, idempotency keys, deliveries, answers, old cards). Measured by `test/rows-read.test.ts` (the SQL cursor's
+`rowsRead`) on a webhook workspace with 8 open tickets, then again with 2,000 more rows in each of those tables:
+
+| | rows read |
+|---|---|
+| the minute's tick of an idle workspace (nothing due) | 24 |
+| `queue` (from the mirror) | 19: about 11 + one per open ticket |
+| `next` | 13 |
+| a webhook delivery | 4 |
+| the alarm after it (the ticket re-read, the inbox, one pass) | 55 |
+| the managed instance's tick | 12, however many workspaces |
+
+An idle hour is 60 ticks: about 1,500 rows for a workspace (36,000 a day) and 720 for the instance (17,300 a day).
+A workspace whose three agents ask for their `queue` every five minutes adds 3 × 288 × 19 ≈ 16,000 a day: about
+52,000 in all, so some 95 such workspaces fit under the free plan's 5,000,000. What still grows with use: `queue`
+reads the open tickets, the tick the owner's open cards (the menu's count), and the envoy's sync the open tickets
+whenever the mirror changed. A repository without healthy webhooks is listed every minute, which changes the mirror,
+so its workspace reads its open tickets on every tick. After an object was evicted from memory, its first call reads
+what it keeps there once: the workspace its document, the instance its registry (a row per workspace) and secrets.
+The bun runtime runs the same queries (`rowsRead` is Cloudflare's; nothing is billed there).
+
 ## Security
 
 - The route is unauthenticated; only the tracker's proof against a per-repository random secret lets a delivery in.

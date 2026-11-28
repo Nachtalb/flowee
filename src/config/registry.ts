@@ -114,13 +114,19 @@ export class StaticRegistry implements WorkspaceRegistry {
  * it and whether it is paused. Same validation as the static registry; every change is written through.
  */
 export class StoredRegistry extends StaticRegistry {
+  /** The paused workspaces, read once: the minute's tick asks for every workspace. */
+  private stopped = new Set<string>();
+
   constructor(
     secrets: Secrets,
     private db: Store,
   ) {
     super(secrets);
     db.exec("CREATE TABLE IF NOT EXISTS workspaces (id TEXT PRIMARY KEY, doc TEXT NOT NULL, owner TEXT NOT NULL, paused INTEGER NOT NULL DEFAULT 0)");
-    for (const r of db.rows<{ id: string; doc: string }>("SELECT id, doc FROM workspaces")) this.docs.set(r.id, JSON.parse(r.doc));
+    for (const r of db.rows<{ id: string; doc: string; paused: number }>("SELECT id, doc, paused FROM workspaces")) {
+      this.docs.set(r.id, JSON.parse(r.doc));
+      if (r.paused) this.stopped.add(r.id);
+    }
     this.index();
   }
 
@@ -139,13 +145,18 @@ export class StoredRegistry extends StaticRegistry {
   importAll(doc: unknown) {
     super.importAll(doc);
     const keep = new Set(this.docs.keys());
-    for (const r of this.db.rows<{ id: string }>("SELECT id FROM workspaces")) if (!keep.has(r.id)) this.db.exec("DELETE FROM workspaces WHERE id = ?", r.id);
+    for (const r of this.db.rows<{ id: string }>("SELECT id FROM workspaces"))
+      if (!keep.has(r.id)) {
+        this.db.exec("DELETE FROM workspaces WHERE id = ?", r.id);
+        this.stopped.delete(r.id);
+      }
     for (const d of this.docs.values())
       this.db.exec("INSERT INTO workspaces (id, doc, owner) VALUES (?, ?, '') ON CONFLICT (id) DO UPDATE SET doc = excluded.doc", d.id, JSON.stringify(d));
   }
 
   remove(id: string) {
     this.docs.delete(id);
+    this.stopped.delete(id);
     this.db.exec("DELETE FROM workspaces WHERE id = ?", id);
     this.index();
   }
@@ -159,11 +170,13 @@ export class StoredRegistry extends StaticRegistry {
   }
 
   paused(id: string) {
-    return !!this.db.rows<{ paused: number }>("SELECT paused FROM workspaces WHERE id = ?", id)[0]?.paused;
+    return this.stopped.has(id);
   }
 
   setPaused(id: string, paused: boolean) {
-    this.db.exec("UPDATE workspaces SET paused = ? WHERE id = ?", paused ? 1 : 0, id);
+    if (!this.db.exec("UPDATE workspaces SET paused = ? WHERE id = ?", paused ? 1 : 0, id).rowsWritten) return;
+    if (paused) this.stopped.add(id);
+    else this.stopped.delete(id);
   }
 }
 

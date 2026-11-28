@@ -17,12 +17,18 @@ export interface CloudflareEnv extends Env {
 }
 
 export class SqlStore implements Store {
+  rowsRead = 0;
   constructor(private sql: SqlStorage) {}
   exec(q: string, ...a: Value[]) {
-    return { rowsWritten: this.sql.exec(q, ...a).rowsWritten };
+    const c = this.sql.exec(q, ...a);
+    this.rowsRead += c.rowsRead;
+    return { rowsWritten: c.rowsWritten };
   }
   rows<R extends Record<string, Value>>(q: string, ...a: Value[]): R[] {
-    return this.sql.exec<R>(q, ...a).toArray();
+    const c = this.sql.exec<R>(q, ...a);
+    const out = c.toArray();
+    this.rowsRead += c.rowsRead;
+    return out;
   }
 }
 

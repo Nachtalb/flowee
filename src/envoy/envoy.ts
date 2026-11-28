@@ -167,6 +167,8 @@ export class Envoy implements Inbox {
 
   /** Commands the bot has besides the inbox in this chat: a chat's own menu hides the bot's general one, so they are listed again. */
   shared: Command[] = [];
+  /** The mirror's change count at the last sync (src/core/events.ts). */
+  private synced?: number;
 
   // ---- storage ----
 
@@ -186,7 +188,7 @@ export class Envoy implements Inbox {
   private openItems = () => this.rows<Row>(`SELECT * FROM inbox WHERE ${OPEN} ORDER BY skip_seq, ts, n`).map((r) => toItem(r, this.f.label));
   private openCount = () => this.openItems().length;
   private workOrder = (): [number, boolean][] =>
-    this.rows<Row>("SELECT * FROM inbox WHERE status != 'gone' ORDER BY skip_seq, ts, n").map((r) => [r.n, r.status !== "answered"]);
+    this.rows<Row>("SELECT * FROM inbox WHERE status IN ('queued', 'sent', 'answered') ORDER BY skip_seq, ts, n").map((r) => [r.n, r.status !== "answered"]);
   private postponedItems = () =>
     this.rows<Row>("SELECT n, comment_id, card, title, url, 'sent' AS status, since AS ts FROM postponed ORDER BY since, n").map((r) => toItem(r, this.f.label, true));
   private postponedItem = (n: number) => this.postponedItems().find((i) => i.n === n);
@@ -914,7 +916,7 @@ export class Envoy implements Inbox {
       );
     }
     const keep = new Set(inbox.map((i) => i.n));
-    for (const r of this.rows<{ n: number }>("SELECT n FROM inbox WHERE status != 'gone'")) if (!keep.has(r.n)) this.exec("UPDATE inbox SET status = 'gone' WHERE n = ?", r.n);
+    for (const r of this.rows<{ n: number }>("SELECT n FROM inbox WHERE status IN ('queued', 'sent', 'answered')")) if (!keep.has(r.n)) this.exec("UPDATE inbox SET status = 'gone' WHERE n = ?", r.n);
     const parked = issues.filter((i) => {
       const s = f.stateOrNull(i);
       return s !== null && f.flow.meta(s).parked;
@@ -948,7 +950,9 @@ export class Envoy implements Inbox {
 
   /** The poller's minute: inbox sync, new item notes, the menu counts, the digest. */
   async tick() {
-    await this.sync().catch((e) => console.warn("poll failed", e));
+    // the inbox follows the mirror: unchanged since the last sync, there is nothing to bring in line
+    const seen = this.f.events.changes;
+    if (seen !== this.synced) await this.sync().then(() => void (this.synced = seen), (e) => console.warn("poll failed", e));
     for (const q of this.rows<{ n: number }>("SELECT n FROM inbox WHERE status = 'queued' ORDER BY ts, n"))
       await this.sendCard(q.n).catch((e) => console.error("notification failed", q.n, e));
     await this.refreshMenu().catch((e) => console.warn("menu", e));

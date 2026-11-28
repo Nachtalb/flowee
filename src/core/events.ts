@@ -70,6 +70,8 @@ export class Webhooks {
   /** The Worker's public base URL: the hook of repository `alias` is `<base>/hooks/<workspace>/<alias>`. */
   base?: string;
   private secrets = new Map<string, string>();
+  /** Counts the mirror's changes in this object's life: the envoy's minute skips its sync while it stays. */
+  changes = 0;
 
   constructor(private f: Flowee) {}
 
@@ -110,10 +112,14 @@ export class Webhooks {
   }
 
   mirrored(r: Repo): Issue[] {
-    return this.known(r).filter((i) => i.open);
+    // the expression of the partial index mirror_open: closed tickets kept for the board are not read
+    return this.f
+      .rows<{ issue: string }>("SELECT issue FROM mirror WHERE json_extract(issue, '$.open') AND n >= ? AND n < ? ORDER BY n", ...this.range(r))
+      .map((x) => JSON.parse(x.issue) as Issue);
   }
 
   private put(i: Issue) {
+    this.changes++;
     this.f.db.exec("INSERT OR REPLACE INTO mirror VALUES (?, ?)", i.n, JSON.stringify(i));
   }
 
@@ -272,7 +278,7 @@ export class Webhooks {
       if (!(e instanceof Fail) || e.code !== "not_found") throw e;
     }
     if (i) this.put(i);
-    else f.db.exec("DELETE FROM mirror WHERE n = ?", id);
+    else if (f.db.exec("DELETE FROM mirror WHERE n = ?", id).rowsWritten) this.changes++;
     if (i?.open && ticks) await tickTicket(f, i);
     const after = i ? f.stateOrNull(i) : null;
     return !!before && !!f.flow.meta(before).untested && !(after && f.flow.meta(after).untested);
@@ -385,7 +391,7 @@ export class Webhooks {
       if (changed || retry || token) await this.enable(r);
       if (had !== print) this.setMeta(`hooktoken:${r.repo}`, print);
     }
-    this.setMeta("hooks:config", want);
+    if (changed) this.setMeta("hooks:config", want);
   }
 
   /** Checks a webhook repository against a full listing and the tracker's report; falls back when deliveries are missing. */
