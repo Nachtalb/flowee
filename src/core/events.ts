@@ -323,7 +323,7 @@ export class Webhooks {
     const st = this.state(r);
     const url = this.url(r);
     if (st.via && url && r.tracker.hooks) await r.tracker.hooks.unregister(url).catch((e) => console.warn("unregister", r.repo, e));
-    this.f.db.exec("DELETE FROM meta WHERE k IN (?, ?)", `hook:${r.repo}`, `hooksecret:${r.repo}`);
+    this.f.db.exec("DELETE FROM meta WHERE k IN (?, ?, ?)", `hook:${r.repo}`, `hooksecret:${r.repo}`, `hooktoken:${r.repo}`);
     this.secrets.delete(r.repo);
   }
 
@@ -350,7 +350,10 @@ export class Webhooks {
     return { url, secret, where: hooks.manual, permission: hooks.permission };
   }
 
-  /** Registration follows the option, the URL and the repositories: once per change, and retried while refused. */
+  /**
+   * Registration follows the option, the URL, the repositories and each repository's token: once per change, and
+   * retried while refused. The token is compared by a digest kept only in the store.
+   */
   private async configure() {
     const want = JSON.stringify({ o: this.option, r: this.f.tracker.list.map((r) => [r.repo, this.url(r)]) });
     const changed = this.meta("hooks:config") !== want;
@@ -358,7 +361,12 @@ export class Webhooks {
     for (const r of this.f.tracker.list) {
       const st = this.state(r);
       const retry = this.option !== "off" && st.mode === "poll" && !st.via && (st.retry ?? 0) <= now;
-      if (changed || retry) await this.enable(r);
+      const print = hex(await sha256(this.f.secrets.get(r.token ?? "") ?? ""));
+      const had = this.meta(`hooktoken:${r.repo}`);
+      // a store without a digest yet (older versions) only records it
+      const token = this.option !== "off" && had !== undefined && had !== print;
+      if (changed || retry || token) await this.enable(r);
+      if (had !== print) this.setMeta(`hooktoken:${r.repo}`, print);
     }
     this.setMeta("hooks:config", want);
   }

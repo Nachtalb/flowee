@@ -5,9 +5,10 @@
 // instance bot's profile, and who may create.
 import { env, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { Instance } from "../src/runtime/cloudflare/worker";
+import type { Instance, Workspace } from "../src/runtime/cloudflare/worker";
 import worker from "../src/index";
 import type { FakeGitHub, FakeTelegram } from "./fake";
+import { installHooks } from "./fake-hooks";
 import { setup } from "./helpers";
 import { wording } from "./wording";
 import workspaces from "./workspaces.json";
@@ -1490,6 +1491,60 @@ describe("export and import", () => {
     expect((await api(k2.body.key, "/v1/roles")).status).toBe(200);
     expect((await admin("POST", "/admin/workspaces/nope/key", {})).status).toBe(404);
     expect((await admin("DELETE", "/admin/workspaces/auto")).body).toEqual({ ok: true, id: "auto", deleted: true });
+  });
+
+  it("a tracker token stored later registers the webhook at once; the same token again does not, a new one does", async () => {
+    const fx = installHooks();
+    const doc = {
+      flowee: 1,
+      id: "late",
+      flow: { preset: "trunk" },
+      tracker: { type: "github", repos: ["acme/hooks"], token: "LATE_GH" },
+      roles: [
+        { instance: "board", role: "board", secret: "LATE_BOARD" },
+        { instance: "owner", role: "owner", secret: "LATE_OWNER" },
+      ],
+      owners: [{ name: "Ann" }],
+    };
+    // the alarm's pass, run here rather than left to the clock
+    const step = () => runInDurableObject(env.WORKSPACE.get(env.WORKSPACE.idFromName("late")), (o: Workspace) => o.host.alarm());
+    const sync = async () => (await api("late-board", "/v1/sync")).body.sync.repos[0];
+    // every wake-up the workspace asks its room for, on either runtime
+    const woke: number[] = [];
+    await runInDurableObject(env.WORKSPACE.get(env.WORKSPACE.idFromName("late")), (o: Workspace) => {
+      const room = (o.host as unknown as { room: { wake: (at: number) => Promise<void> } }).room;
+      const wake = room.wake.bind(room);
+      room.wake = (at) => (woke.push(at), wake(at));
+    });
+    await admin("PUT", "/admin/workspaces/late", doc);
+    await admin("PUT", "/admin/workspaces/late/secrets", { LATE_BOARD: "late-board" });
+    await step();
+    expect(await sync()).toMatchObject({ mode: "poll", reason: expect.stringContaining("registering the webhook failed") });
+    expect(fx.hooks.hooks).toHaveLength(0);
+    const before = fx.hk.auth.length;
+    await admin("PUT", "/admin/workspaces/late/secrets", { LATE_GH: "gh-late" });
+    // storing the token woke the workspace
+    expect(woke.at(-1)).toBeLessThanOrEqual(Date.now());
+    await step();
+    expect(fx.hooks.hooks).toHaveLength(1);
+    const s = await sync();
+    expect(s).toMatchObject({ mode: "webhook", via: "api" });
+    expect(s.reason).toBeUndefined();
+    // the hooks read, the registration, the one listing the switch needs
+    const switched = fx.hk.auth.length - before;
+    expect(switched).toBe(3);
+    const print = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("gh-late")))].map((x) => x.toString(16).padStart(2, "0")).join("");
+    expect(JSON.stringify(await api("late-board", "/v1/sync"))).not.toMatch(new RegExp(`gh-late|${print}`));
+    await admin("PUT", "/admin/workspaces/late/secrets", { LATE_GH: "gh-late" });
+    expect(woke.at(-1)).toBeGreaterThan(Date.now());
+    await step();
+    expect(fx.hk.auth.length - before).toBe(switched);
+    await admin("PUT", "/admin/workspaces/late/secrets", { LATE_GH: "gh-late-2" });
+    await step();
+    expect(fx.hk.auth.length - before).toBeGreaterThan(switched);
+    expect(fx.hooks.hooks).toHaveLength(1);
+    expect(fx.hk.auth.at(-1)).toContain("gh-late-2");
+    await admin("DELETE", "/admin/workspaces/late");
   });
 });
 

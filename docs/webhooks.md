@@ -16,7 +16,8 @@ command (`next`, `handoff`, `pass`, …) still reads the ticket from the tracker
    through the tracker's API: `POST /repos/{owner}/{repo}/hooks` (GitHub) or `POST /projects/:id/hooks` (GitLab),
    or updates the one already there for the same address. The address is
    `<public URL>/hooks/<workspace>/<repository alias>`. The public URL is `instance.publicUrl` (managed), else the
-   origin the deploy called `/setup` on, else `chat.publicUrl`.
+   origin the deploy called `/setup` on, else `chat.publicUrl`. A tracker token stored or replaced later (the
+   admin API, the chat's token step) makes the workspace try again at once for every repository using it.
 2. **A delivery.** `POST /hooks/<workspace>/<alias>` is open to anyone; the workspace's Durable Object checks the
    tracker's proof against the repository's secret (GitHub: HMAC SHA-256 of the raw body in `X-Hub-Signature-256`,
    verified with WebCrypto's constant-time `verify`; GitLab: `X-Gitlab-Token`, compared through digests in constant

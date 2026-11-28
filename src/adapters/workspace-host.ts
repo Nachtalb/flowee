@@ -79,13 +79,28 @@ export class WorkspaceHost {
     this.store.exec("INSERT OR REPLACE INTO meta VALUES ('doc', ?)", JSON.stringify(doc));
     // the instance's public URL: the base of the workspace's webhook addresses
     if (publicUrl) this.store.exec("INSERT OR REPLACE INTO meta VALUES ('publicUrl', ?)", publicUrl);
+    // the tracker tokens as opened (each seal differs): one stored or replaced in an existing workspace has its
+    // webhooks tried now, not at the next tick
+    const tokens = [...new Set(repoList(doc).map((r) => r.token))];
+    const key = this.env.FLOWEE_KEY ? vaultKey(this.env.FLOWEE_KEY) : undefined;
+    const opened = async () =>
+      JSON.stringify(
+        await Promise.all(
+          tokens.map(async (n) => {
+            const v = this.store.rows<{ v: string }>("SELECT v FROM meta WHERE k = ?", `vault:${n}`)[0]?.v;
+            return v && key ? unseal(await key, v).catch(() => null) : null;
+          }),
+        ),
+      );
+    const before = await opened();
     this.store.exec("DELETE FROM meta WHERE k LIKE 'vault:%'");
     for (const [n, v] of Object.entries(sealed)) this.store.exec("INSERT INTO meta VALUES (?, ?)", `vault:${n}`, v);
+    const renewed = !!stored && (await opened()) !== before;
     // a removed agent's claims expire now: the reaper hands its tickets back as for a lapsed lease
     const names = [...(doc.roles ?? []).map((r) => r.instance), ...this.store.rows<{ name: string }>("SELECT name FROM agents").map((r) => r.name)];
     const gone = this.store.exec(`UPDATE claims SET touched = 0 WHERE touched > 0 AND instance NOT IN (${names.map(() => "?").join(", ") || "''"})`, ...names);
     this.reset();
-    if (gone.rowsWritten) await this.room.wake(Date.now());
+    if (gone.rowsWritten || renewed) await this.room.wake(Date.now());
   }
 
   /** How the workspace learns of tracker changes (webhooks or polling), per repository. */

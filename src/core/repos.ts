@@ -18,6 +18,8 @@ export interface RepoConfig {
   key?: string;
   branch: string;
   tracker: Tracker;
+  /** The name of the secret holding the repository's token. */
+  token?: string;
 }
 
 export interface Repo extends RepoConfig {
