@@ -2760,14 +2760,14 @@ exports[`every view in the terminal > 140x40: no overflow, no cut button, every 
 │                                                │┃ ticket is closed.                                                     [ ⚙️ Configure ] ┃
 │                                                │┃ ⬜ Dependency updates · Each update pull request (e.g. from                            ┃
 │                                                │┃ Dependabot) becomes a ticket an agent checks and merges.              [ ⚙️ Configure ] ┃
+│                                                │┃ ⬜ Security alerts · Each open Dependabot alert becomes a bug ticket,                  ┃
+│                                                │┃ also when no update pull request fixes it.                               [ Switch on ] ┃
 │                                                │┃ ⬜ User feedback · Tickets with the feedback label wait for you                        ┃
 │                                                │┃ before an agent works on them.                                        [ ⚙️ Configure ] ┃
 │                                                │┃                                                                                        ┃
 │                                                │┃ 🧩 Custom steps · Steps and rules of your own, from an extension file.      [ 🧩 Add ] ┃
 │                                                │┃                                                                                        ┃
 │                                                │┃                           [ ◀ Back ] [ ▶ Next ] [ ✖ Cancel ]                           ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
 │                                                │┃                                                                                        ┃
 │                                                │┃                                                                                        ┃
 │                                                │┃                                                                                        ┃
@@ -2972,14 +2972,14 @@ exports[`every view in the terminal > 140x40: no overflow, no cut button, every 
 │                                                │┃ ticket is closed.                                                     [ ⚙️ Configure ] ┃
 │                                                │┃ ⬜ Dependency updates · Each update pull request (e.g. from                            ┃
 │                                                │┃ Dependabot) becomes a ticket an agent checks and merges.              [ ⚙️ Configure ] ┃
+│                                                │┃ ⬜ Security alerts · Each open Dependabot alert becomes a bug ticket,                  ┃
+│                                                │┃ also when no update pull request fixes it.                               [ Switch on ] ┃
 │                                                │┃ ⬜ User feedback · Tickets with the feedback label wait for you                        ┃
 │                                                │┃ before an agent works on them.                                        [ ⚙️ Configure ] ┃
 │                                                │┃                                                                                        ┃
 │                                                │┃ 🧩 Custom steps · Steps and rules of your own, from an extension file.      [ 🧩 Add ] ┃
 │                                                │┃                                                                                        ┃
 │                                                │┃                           [ ◀ Back ] [ ▶ Next ] [ ✖ Cancel ]                           ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
 │                                                │┃                                                                                        ┃
 │                                                │┃                                                                                        ┃
 │                                                │┃                                                                                        ┃

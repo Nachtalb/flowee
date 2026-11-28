@@ -32,7 +32,7 @@ function harness(o: { ownBots?: boolean; terminal?: boolean } = {}) {
   } as unknown as Chat;
   const lives = new Map<string, number>();
   const host: WizardHost = {
-    flow: () => ({ roles: ["board", "developer", "tester", "owner"], ownerRole: "owner", features: ["pullRequests", "releases", "uiReview", "dependencyTickets", "userFeedback"] }),
+    flow: () => ({ roles: ["board", "developer", "tester", "owner"], ownerRole: "owner", features: ["pullRequests", "releases", "uiReview", "dependencyTickets", "securityAlertTickets", "userFeedback"] }),
     refusal: () => null,
     freeId: (x) => x,
     parseRepo: (r) => {

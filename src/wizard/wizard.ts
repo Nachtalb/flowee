@@ -187,6 +187,7 @@ const OPTIONS: Record<string, [string, string, string?]> = {
   releases: ["Releases", "Each request to test a ticket says which release has its change."],
   uiReview: ["UI review", "A change to the screens comes to you before its ticket is closed."],
   dependencyTickets: ["Dependency updates", "Each update pull request (e.g. from Dependabot) becomes a ticket an agent checks and merges."],
+  securityAlertTickets: ["Security alerts", "Each open Dependabot alert becomes a bug ticket, also when no update pull request fixes it."],
   userFeedback: ["User feedback", "An agent sorts tickets with the feedback label like any other, reading them as text from outside.", "Tickets with the feedback label wait for you before an agent works on them."],
 };
 const ROLES: Record<string, string> = { board: "🧭 Board", developer: "🛠 Developer", tester: "🧪 Tester", owner: "👤 Owner" };
@@ -583,7 +584,7 @@ export class Wizard {
         d.branching = value === "feature" ? "feature" : "single";
         return;
       case "options.switch":
-        if (!value || !this.offered().includes(value) || (INPUTS[value as keyof typeof INPUTS] && !d.features[value])) return null;
+        if (!value || !this.offered(d).includes(value) || (INPUTS[value as keyof typeof INPUTS] && !d.features[value])) return null;
         d.features[value] = !d.features[value];
         return;
       case "options.configure":
@@ -628,9 +629,9 @@ export class Wizard {
     return !!s.draft.inGroup && !!s.draft.bind && s.draft.bind.chat !== s.at.chat;
   }
 
-  /** The options this flow offers, in the order of the screen. */
-  private offered() {
-    return Object.keys(OPTIONS).filter((f) => this.host.flow().features.includes(f));
+  /** The options this flow offers, in the order of the screen; security alerts only GitHub has. */
+  private offered(d: Draft) {
+    return Object.keys(OPTIONS).filter((f) => this.host.flow().features.includes(f) && (f !== "securityAlertTickets" || (d.tracker?.kind ?? "github") === "github"));
   }
 
   private nav(s: Session, next = false): Block {
@@ -718,7 +719,7 @@ export class Wizard {
           ],
         };
       case "options": {
-        const offered = this.offered();
+        const offered = this.offered(d);
         const toggle = (f: string) => {
           const asks = !!INPUTS[f as keyof typeof INPUTS];
           return option(

@@ -152,6 +152,7 @@ const OPTION_TEXT: Record<string, [string, string, string?]> = {
   releases: ["Releases", "Each request to test a ticket says which release has its change."],
   uiReview: ["UI review", "A change to the screens comes to you before its ticket is closed."],
   dependencyTickets: ["Dependency updates", "Each update pull request (e.g. from Dependabot) becomes a ticket an agent checks and merges."],
+  securityAlertTickets: ["Security alerts", "Each open Dependabot alert becomes a bug ticket, also when no update pull request fixes it."],
   userFeedback: ["User feedback", "An agent sorts tickets with the feedback label like any other, reading them as text from outside.", "Tickets with the feedback label wait for you before an agent works on them."],
 };
 /** The values an option asked for, in its row once it is on (the defaults here). */
@@ -166,7 +167,7 @@ const TOGGLE = (f: string, on: Record<string, boolean>, lines: Record<string, st
   OPT(
     `${on[f] ? "✅" : "⬜"} ${OPTION_TEXT[f][0]}`,
     `${(!on[f] && OPTION_TEXT[f][2]) || OPTION_TEXT[f][1]}${on[f] && ASKS.has(f) ? ` ${lines[f] ?? LINES[f]}` : ""}`,
-    CB(on[f] ? "Switch off" : "⚙️ Configure", `w:${on[f] ? "switch" : "configure"}:${f}`),
+    CB(on[f] ? "Switch off" : ASKS.has(f) ? "⚙️ Configure" : "Switch on", `w:${on[f] || !ASKS.has(f) ? "switch" : "configure"}:${f}`),
     ...(on[f] && ASKS.has(f) ? [CB("⚙️ Change", `w:configure:${f}`)] : []),
   );
 /** The second screen of the flow step: versioning, then the more options, each a toggle row. */
@@ -178,7 +179,7 @@ const OPTIONS = (branching: string, on: Record<string, boolean> = {}, note = "",
     branching === "Feature branches" ? TABLE(OPT("⚙️ Feature branches", lines.pullRequests ?? LINES.pullRequests, CB("⚙️ Change", "w:configure:pullRequests"))) : "",
     TABLE(TOGGLE("releases", on, lines)),
     "<p><b>More options</b></p>",
-    TABLE(...["uiReview", "dependencyTickets", "userFeedback"].map((f) => TOGGLE(f, on, lines))),
+    TABLE(...["uiReview", "dependencyTickets", "securityAlertTickets", "userFeedback"].map((f) => TOGGLE(f, on, lines))),
     TABLE(OPT("🧩 Custom steps", `Steps and rules of your own, from an extension file${lines.ext ? `: ${lines.ext}` : ""}.`, CB(lines.ext ? "🧩 Change" : "🧩 Add", "w:extensions"))),
     NEXT("w:next"),
   ].join("");
@@ -606,6 +607,23 @@ describe("the setup wizard: one living message", () => {
     expect((await admin("GET", "/admin/workspaces/app")).body.workspace.features).toEqual({ userFeedback: { label: "from users", autoTriage: false } });
   });
 
+  it("security alerts are one switch; the token form then asks for Dependabot alerts: read", async () => {
+    await dm(100, "/setup");
+    await dm(100, "acme/app");
+    await tap(100, "w:next:shared");
+    await tap(100, "w:next:single");
+    await tap(100, "w:switch:securityAlertTickets");
+    expect(screen()).toBe(OPTIONS("Single branch", { securityAlertTickets: true }));
+    await tap(100, "w:next");
+    await tap(100, "w:next:here");
+    expect(screen()).toContain(FACT("Dependabot alerts: read"));
+    expect(screen()).toContain("vulnerability_alerts=read");
+    await dm(100, TOKEN);
+    expect(screen()).toContain(FACT("🔀 Way of working", "Single branch, Security alerts"));
+    await tap(100, "w:confirm");
+    expect((await admin("GET", "/admin/workspaces/app")).body.workspace.features).toEqual({ securityAlertTickets: true, userFeedback: { autoTriage: false } });
+  });
+
   it("custom steps: an extension file sent in the wizard is validated, listed by name, its role offered; the menu shows and removes it", async () => {
     await dm(100, "/setup");
     await dm(100, "acme/app");
@@ -731,7 +749,7 @@ describe("the setup wizard: one living message", () => {
     at("group");
     await tap(100, "w:back");
     await tap(100, "w:next:here");
-    const rows = { bot: 2, branching: 2, options: 5, where: 2, group: 2 };
+    const rows = { bot: 2, branching: 2, options: 6, where: 2, group: 2 };
     for (const [name, n] of Object.entries(rows)) {
       const options = (seen[name].match(/<tr><td><b>.*?<\/tr>/g) ?? []).filter((tr) => tr.includes("</b> · "));
       expect(options.length, name).toBe(n);
