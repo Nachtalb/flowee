@@ -240,16 +240,20 @@ function fill(page: string, f: Awaited<ReturnType<typeof facts>>): string {
   return out.replace(/\{\{(\w+)\}\}/g, (_, k: string) => esc(v[k] ?? ""));
 }
 
-const hits = new Map<string, { n: number; at: number }>();
-function limited(who: string, now = Date.now()) {
-  if (hits.size > 10_000) hits.clear();
-  const h = hits.get(who);
-  if (!h || now - h.at >= 60_000) {
-    hits.set(who, { n: 1, at: now });
-    return false;
-  }
-  return ++h.n > VALIDATE_PER_MINUTE;
+/** A per-address brake: true once `who` made more than `max` requests in a minute (per isolate, not a quota). */
+export function brake(max: number) {
+  const hits = new Map<string, { n: number; at: number }>();
+  return (who: string, now = Date.now()) => {
+    if (hits.size > 10_000) hits.clear();
+    const h = hits.get(who);
+    if (!h || now - h.at >= 60_000) {
+      hits.set(who, { n: 1, at: now });
+      return false;
+    }
+    return ++h.n > max;
+  };
 }
+const limited = brake(VALIDATE_PER_MINUTE);
 
 async function validateRoute(req: Request): Promise<Response> {
   if (req.method !== "POST") return problem(405, "method_not_allowed", "POST a workspace or instance document (JSON) to /validate.");

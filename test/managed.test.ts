@@ -1583,3 +1583,77 @@ describe("the instance bot's profile", () => {
     expect(tg.calls).toEqual([]);
   });
 });
+
+describe("pending workspaces: POST /pending", () => {
+  const WS = { flowee: 1, id: "handed", flow: { preset: "trunk" }, tracker: { type: "github", repos: ["acme/handed"], token: "X" }, roles: [{ instance: "owner", role: "owner", secret: "Y" }], owners: [{ name: "A" }] };
+  let ip = 0;
+  const pending = async (body: unknown, from = `10.0.0.${++ip}`, e = menv()) => {
+    const r = await worker.fetch(new Request("https://flowee.test/pending", { method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": from }, body: JSON.stringify(body) }), e);
+    return { status: r.status, body: (await r.json()) as Record<string, any> };
+  };
+  const rows = () => runInDurableObject(env.INSTANCE.get(env.INSTANCE.idFromName("instance")), (o: Instance) => o.host.store.rows<{ code: string; doc: string; expect: string | null; ts: number }>("SELECT * FROM pending"));
+  beforeEach(() => runInDurableObject(env.INSTANCE.get(env.INSTANCE.idFromName("instance")), (o: Instance) => void o.host.store.exec("DELETE FROM pending")));
+
+  it("answers a claim link and its expiry, keeps the code's SHA-256 only, and is inert", async () => {
+    const out: string[] = [];
+    const real = globalThis.fetch;
+    globalThis.fetch = ((i: RequestInfo | URL, init?: RequestInit) => (out.push(new Request(i, init).url), real(i, init))) as typeof fetch;
+    const before = Date.now();
+    const r = await pending({ workspace: WS, expect: "@Someone" });
+    globalThis.fetch = real;
+    expect(r.status).toBe(200);
+    expect(r.body.link).toMatch(/^https:\/\/t\.me\/FloweeTestBot\?start=c_[0-9a-f]{32}$/);
+    const code = (r.body.link as string).split("=")[1];
+    expect(code.length).toBeLessThanOrEqual(64);
+    const exp = Date.parse(r.body.expires);
+    expect(exp - before).toBeGreaterThanOrEqual(24 * 3600e3);
+    expect(exp - Date.now()).toBeLessThanOrEqual(24 * 3600e3);
+    const [row] = await rows();
+    const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code)))].map((x) => x.toString(16).padStart(2, "0")).join("");
+    expect(row).toMatchObject({ code: digest, expect: "@Someone" });
+    expect(JSON.parse(row.doc)).toEqual(WS);
+    expect(JSON.stringify(await rows())).not.toContain(code);
+    // inert: no tracker or Telegram request, not in the registry, not listed, its repository still free
+    expect(out).toEqual([]);
+    expect(tg.calls).toEqual([]);
+    expect((await admin("GET", "/admin/workspaces")).body.workspaces).toEqual([]);
+    expect((await admin("GET", "/admin/workspaces/handed")).status).toBe(404);
+    expect((await pending({ workspace: WS })).status).toBe(200);
+  });
+
+  it("an invalid document or a taken repository is refused with problems under $.workspace, nothing stored", async () => {
+    const bad = await pending({ workspace: { ...WS, roles: [] } });
+    expect(bad).toEqual({ status: 400, body: { ok: false, error: "bad_config", message: "$.workspace.roles: must have at least 1 item(s).", problems: ["$.workspace.roles: must have at least 1 item(s)."] } });
+    expect((await pending({})).body.problems[0]).toMatch(/^\$\.workspace/);
+    expect((await admin("PUT", "/admin/workspaces/first", { ...WS, id: "first" })).status).toBe(200);
+    const taken = await pending({ workspace: WS });
+    expect(taken.status).toBe(400);
+    expect(taken.body.problems).toEqual(["$.workspace.tracker.repos[0]: 'acme/handed' is already in workspace 'first'; a repository belongs to one workspace only."]);
+    expect((await pending({ workspace: WS, expect: "not a user" })).body).toEqual({ ok: false, error: "bad_request", message: "$.expect: must be a chat user id (digits) or an @username." });
+    expect(await rows()).toEqual([]);
+  });
+
+  it("refuses the 51st pending entry and the 11th request a minute from one address", async () => {
+    for (let i = 0; i < 50; i++) expect((await pending({ workspace: WS })).status).toBe(200);
+    expect(await pending({ workspace: WS })).toEqual({
+      status: 429,
+      body: { ok: false, error: "too_many_pending", message: "This instance holds 50 unclaimed workspaces, the most it keeps; try again when one is claimed or expires." },
+    });
+    await runInDurableObject(env.INSTANCE.get(env.INSTANCE.idFromName("instance")), (o: Instance) => void o.host.store.exec("DELETE FROM pending"));
+    for (let i = 0; i < 10; i++) expect((await pending({ workspace: WS }, "10.9.9.9")).status).toBe(200);
+    expect(await pending({ workspace: WS }, "10.9.9.9")).toEqual({ status: 429, body: { ok: false, error: "rate_limited", message: "At most 10 requests a minute per address; try again in a minute." } });
+  });
+
+  it("an entry older than a day is gone after the housekeeping", async () => {
+    await pending({ workspace: WS });
+    await pending({ workspace: WS });
+    await runInDurableObject(env.INSTANCE.get(env.INSTANCE.idFromName("instance")), (o: Instance) => void o.host.store.exec("UPDATE pending SET ts = ? WHERE rowid = 1", Date.now() - 24 * 3600e3 - 1));
+    await (await worker.fetch(new Request("https://flowee.test/setup"), menv())).arrayBuffer();
+    expect((await rows()).length).toBe(1);
+  });
+
+  it("a standalone instance has no workspace creation", async () => {
+    const r = await pending({ workspace: WS }, "10.1.1.1", env);
+    expect(r).toEqual({ status: 501, body: { ok: false, error: "unsupported", message: "Workspace creation needs the managed mode." } });
+  });
+});

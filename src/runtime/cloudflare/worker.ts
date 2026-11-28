@@ -134,6 +134,9 @@ export class Instance extends DurableObject<CloudflareEnv> {
   admin(doc: InstanceDoc, method: string, path: string, body: unknown) {
     return this.host.admin(doc, method, path, body);
   }
+  pending(doc: InstanceDoc, body: unknown) {
+    return this.host.pending(doc, body);
+  }
   setup(doc: InstanceDoc) {
     return this.host.setup(doc);
   }

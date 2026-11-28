@@ -7,7 +7,7 @@ import { Fail } from "../core/errors";
 import { same } from "../core/text";
 import { Telegram } from "../adapters/chat-telegram";
 import { bot, instanceDoc, mode, registry } from "../adapters/instance";
-import { served } from "../adapters/served";
+import { brake, served, VALIDATE_MAX } from "../adapters/served";
 import { envSecrets, ORIGIN_HEADER, PERSON_HEADER, WORKSPACE_HEADER } from "../adapters/workspace-host";
 import type { TuiPersonDoc } from "../config/document";
 import type { Platform } from "./platform";
@@ -81,6 +81,9 @@ const bearer = (req: Request) => /^Bearer (.+)$/.exec(req.headers.get("authoriza
 /** A tracker's webhook delivery: unauthenticated here, verified by the workspace's object against its secret. */
 const HOOK = /^\/hooks\/([a-z0-9-]+)\/([a-z0-9][a-z0-9-]{0,31})$/;
 const refused = () => new Response(null, { status: 401 });
+/** `POST /pending` per address and minute, counted per isolate like /validate. */
+export const PENDING_PER_MINUTE = 10;
+const pendingLimited = brake(PENDING_PER_MINUTE);
 
 async function managed(req: Request, p: Platform): Promise<Response> {
   const env = p.env;
@@ -138,6 +141,22 @@ async function managed(req: Request, p: Platform): Promise<Response> {
     const r = await inst.admin(doc, req.method, pathname, req.method === "PUT" || req.method === "POST" ? await body() : null);
     return new Response(r.json, { status: r.status, headers: { "content-type": "application/json" } });
   }
+  if (pathname === "/pending") {
+    if (req.method !== "POST") return json({ ok: false, error: "method_not_allowed", message: "POST a workspace document to /pending." }, 405);
+    if (pendingLimited(req.headers.get("cf-connecting-ip") ?? "local")) return json({ ok: false, error: "rate_limited", message: `At most ${PENDING_PER_MINUTE} requests a minute per address; try again in a minute.` }, 429);
+    const tooLarge = () => json({ ok: false, error: "too_large", message: `The request is larger than ${VALIDATE_MAX} bytes.` }, 413);
+    if (Number(req.headers.get("content-length") ?? 0) > VALIDATE_MAX) return tooLarge();
+    const raw = await req.arrayBuffer();
+    if (raw.byteLength > VALIDATE_MAX) return tooLarge();
+    let b: unknown;
+    try {
+      b = JSON.parse(new TextDecoder().decode(raw));
+    } catch {
+      return json({ ok: false, error: "bad_config", message: "The request is not JSON.", problems: ["$: is not JSON."] }, 400);
+    }
+    const r = await inst.pending(doc, b);
+    return new Response(r.json, { status: r.status, headers: { "content-type": "application/json" } });
+  }
   if (pathname === "/setup" && req.method === "GET") {
     const main = await inst.setup(doc);
     return json({ instance: main, ...Object.fromEntries((await each(p, "/setup")).map(([id, t]) => [id, JSON.parse(t)])) });
@@ -175,6 +194,7 @@ async function routes(req: Request, p: Platform): Promise<Response> {
   // Idempotent and input-free: the deploy calls it to publish the bot profile and webhook of the new version.
   if (pathname === "/setup" && req.method === "GET") return json(Object.fromEntries((await each(p, "/setup", new URL(req.url).origin)).map(([id, t]) => [id, JSON.parse(t)])));
   if (pathname.startsWith("/admin/")) return json({ ok: false, error: "unsupported", message: "Configuration changes at run time need the managed mode." }, 501);
+  if (pathname === "/pending") return json({ ok: false, error: "unsupported", message: "Workspace creation needs the managed mode." }, 501);
   return notFound();
 }
 

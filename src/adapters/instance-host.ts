@@ -16,7 +16,7 @@ import type { Secrets } from "../ports/secrets";
 import type { Store } from "../ports/store";
 import type { InstanceApi, Platform, Room, Routed } from "../runtime/platform";
 import { Manager, type ManageHost } from "../wizard/manage";
-import { boundView, chatLabel, type Draft, failedView, fromDoc, type FlowInfo, type Session, slot, toDoc, Wizard } from "../wizard/wizard";
+import { boundView, chatLabel, type Draft, failedView, fromDoc, type FlowInfo, type Session, slot, toDoc, TTL, Wizard } from "../wizard/wizard";
 import { INSTANCE_UPDATES, Telegram, TelegramBots } from "./chat-telegram";
 import { Terminal, type TuiFrame, tuiTables } from "./chat-tui";
 import type { Env } from "./instance";
@@ -32,6 +32,8 @@ export const PRIVATE_COMMANDS: Command[] = [
   { command: "start", description: "what Flowee does" },
   { command: "setup", description: "set up a workspace" },
 ];
+/** Unclaimed workspaces an instance keeps at most (`POST /pending`). */
+export const PENDING_MAX = 50;
 /** What someone who manages a workspace has besides: shown in that person's chat only. */
 export const MANAGER_COMMANDS: Command[] = [{ command: "workspaces", description: "your workspaces" }];
 
@@ -51,6 +53,7 @@ export class InstanceHost implements InstanceApi {
     this.store.exec("CREATE TABLE IF NOT EXISTS sessions (user TEXT PRIMARY KEY, data TEXT NOT NULL, ts INTEGER NOT NULL)");
     this.store.exec("CREATE TABLE IF NOT EXISTS updates (bot TEXT NOT NULL, id INTEGER NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (bot, id))");
     this.store.exec("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)");
+    this.store.exec("CREATE TABLE IF NOT EXISTS pending (code TEXT PRIMARY KEY, doc TEXT NOT NULL, expect TEXT, ts INTEGER NOT NULL)");
   }
 
   // ---- secrets and registry ----
@@ -731,6 +734,31 @@ export class InstanceHost implements InstanceApi {
   }
 
   /**
+   * `POST /pending` (docs/api.md): a workspace document kept inert until its person claims it; the answer's code is
+   * stored only as its SHA-256.
+   */
+  async pending(doc: InstanceDoc, body: unknown): Promise<{ status: number; json: string }> {
+    await this.ready(doc);
+    const bad = (status: number, error: string, message: string, extra: object = {}) => ({ status, json: JSON.stringify({ ok: false, error, message, ...extra }) });
+    const b = (body && typeof body === "object" ? body : {}) as { workspace?: unknown; expect?: unknown };
+    if (b.expect !== undefined && (typeof b.expect !== "string" || !/^(\d{1,20}|@[A-Za-z0-9_]{1,32})$/.test(b.expect)))
+      return bad(400, "bad_request", "$.expect: must be a chat user id (digits) or an @username.");
+    let errs = validate(b.workspace);
+    if (!errs.length) errs = repoClashes(this.registry.list(), b.workspace as WorkspaceDoc);
+    if (errs.length) {
+      const problems = errs.map((e) => e.replace(/^\$/, "$.workspace"));
+      return bad(400, "bad_config", problems.join(" "), { problems });
+    }
+    const now = Date.now();
+    this.store.exec("DELETE FROM pending WHERE ts <= ?", now - TTL);
+    if (this.store.rows("SELECT 1 FROM pending").length >= PENDING_MAX)
+      return bad(429, "too_many_pending", `This instance holds ${PENDING_MAX} unclaimed workspaces, the most it keeps; try again when one is claimed or expires.`);
+    const code = `c_${hex(crypto.getRandomValues(new Uint8Array(16)))}`;
+    this.store.exec("INSERT INTO pending VALUES (?, ?, ?, ?)", hex(await sha256(code)), JSON.stringify(b.workspace), (b.expect as string | undefined) ?? null, now);
+    return { status: 200, json: JSON.stringify({ ok: true, link: `https://t.me/${this.cfg.bot.username}?start=${code}`, expires: new Date(now + TTL).toISOString() }) };
+  }
+
+  /**
    * The instance bot's profile, settings, commands and webhook, each only when its value changed (hash in kv);
    * docs/telegram.md says why each setting.
    */
@@ -772,6 +800,7 @@ export class InstanceHost implements InstanceApi {
     // wizard sessions older than a day are gone; the wizard says so when one is touched again
     this.store.exec("DELETE FROM sessions WHERE ts < ?", Date.now() - 7 * 24 * 3600e3);
     this.store.exec("DELETE FROM updates WHERE ts < ?", Date.now() - 7 * 24 * 3600e3);
+    this.store.exec("DELETE FROM pending WHERE ts <= ?", Date.now() - TTL);
     return done;
   }
 }

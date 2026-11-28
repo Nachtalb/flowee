@@ -211,6 +211,36 @@ secret; without it every call is 401). In the standalone mode every `/admin/` pa
 The documents keep the secret names they are given (the operator's API); the chat import gives a workspace its
 own slot names instead (docs/configuration.md, "Secrets in the managed mode").
 
+## Pending workspaces (managed mode)
+
+An agent that is not the operator hands the instance a workspace document for its person, without a token. The
+instance keeps it as pending and answers a claim link; the person opens it in a private chat with the instance bot.
+
+`POST /pending`, no authentication, JSON body:
+
+```json
+{"workspace": {"flowee": 1, "id": "acme", "...": "a workspace document"}, "expect": "123456789"}
+```
+
+- `workspace`: validated as `PUT /admin/workspaces/<id>` and the chat import validate it, the repositories checked
+  against the instance's workspaces. It names secret slots only; no token or other secret value is taken here.
+- `expect` (optional): who may claim it, a chat user id (digits) or an `@username`.
+
+| Answer | When |
+|---|---|
+| `200 {"ok": true, "link": "https://t.me/<bot>?start=c_<code>", "expires": "<ISO time>"}` | stored as pending |
+| `400 bad_config` with `problems: ["$.workspace.path: one sentence.", …]` | an invalid document, or a repository another workspace has; nothing stored |
+| `400 bad_request` | `expect` is neither digits nor an `@username` |
+| `413 too_large` | a body over 256 KiB |
+| `429 too_many_pending` | the instance already holds 50 pending workspaces |
+| `429 rate_limited` | more than 10 requests a minute from one address (counted per Worker isolate: a brake, not a quota) |
+| `501 unsupported` | a standalone instance: workspace creation needs the managed mode |
+
+The code is 128 random bits, kept only as its SHA-256. A pending workspace lives one day, after which the
+instance's housekeeping removes it. Until it is claimed it is inert: not in the registry or `GET /admin/workspaces`,
+no tracker call, no webhook, no chat message, and its id and repositories are not reserved (they are checked again
+at the claim).
+
 ## The terminal interface
 
 `/tui/v1/…` is the terminal client protocol (docs/tui-protocol.md): `GET /tui/v1/me`, `POST /tui/v1/w/<id>/sync`,

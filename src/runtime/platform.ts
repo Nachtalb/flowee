@@ -55,6 +55,8 @@ export interface InstanceApi {
   /** The terminal people with this key digest, one per workspace (paused workspaces included, marked). */
   people(doc: InstanceDoc, digest: string): Promise<{ id: string; name?: string; paused: boolean; person: TuiPersonDoc }[]>;
   admin(doc: InstanceDoc, method: string, path: string, body: unknown): Promise<{ status: number; json: string }>;
+  /** `POST /pending`: a workspace document kept until its person claims it (docs/api.md). */
+  pending(doc: InstanceDoc, body: unknown): Promise<{ status: number; json: string }>;
   setup(doc: InstanceDoc): Promise<Record<string, string>>;
   /** The bots whose updates a polling runtime fetches (the instance's "main" and workspace ids), with their tokens. */
   bots(doc: InstanceDoc): Promise<{ id: string; token: string }[]>;
