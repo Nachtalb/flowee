@@ -500,6 +500,9 @@ More checks (webhooks, the managed configuration API, the bot's profile):
    `current` (managed: also `settings`, which turns on bot management, so BotFather needs no step). Tracker webhooks
    register within a minute when `FLOWEE_KEY` is set and the token may manage webhooks; otherwise the workspace
    polls.
+   Deploying from a fork's GitHub Actions instead: `.github/workflows/deploy.yml`, started by hand with
+   `gh workflow run deploy.yml -f commit=<sha>`; it needs the secrets `FLOWEE_DEPLOY_CONFIG` (the document),
+   `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit) and `CLOUDFLARE_ACCOUNT_ID` in an environment `production`.
 5. Managed: the user opens the bot and sends `/setup`, or the document as a file (variant 1, step 3, with this
    instance). Automation instead: `PUT /admin/workspaces/<id>` with the admin token
    ([skills/flowee-install/references/verify.md](skills/flowee-install/references/verify.md), "Managed").

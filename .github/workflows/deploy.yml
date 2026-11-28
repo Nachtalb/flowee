@@ -1,0 +1,46 @@
+# Deploys the Worker, started by hand only: gh workflow run deploy.yml -f commit=<sha>
+name: deploy
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: The commit to deploy (full or short SHA, on main's history)
+        required: true
+        type: string
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - name: Check out the commit (only one on main's history)
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          sha=$(bun scripts/deploy-check.ts ancestor "$COMMIT" origin/main)
+          git checkout --quiet --detach "$sha"
+          echo "SHA=$sha" >> "$GITHUB_ENV"
+      - name: Write and mask the configuration
+        env:
+          FLOWEE_DEPLOY_CONFIG: ${{ secrets.FLOWEE_DEPLOY_CONFIG }}
+        run: |
+          printf '%s' "$FLOWEE_DEPLOY_CONFIG" > flowee.config.local.json
+          bun scripts/deploy-check.ts mask flowee.config.local.json
+      - run: bun install --frozen-lockfile
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: bun run deploy
+      - name: Check /version
+        run: bun scripts/deploy-check.ts version flowee.config.local.json "$SHA"
