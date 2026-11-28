@@ -1,13 +1,14 @@
-// What the scheduled work does for the flow's features besides the reaper: dependency tickets, the tested tag, the
-// chart's ticks (docs/flows.md, "Features"), for the repositories whose listing was due (all of them when polled).
+// What the scheduled work does for the flow's features besides the reaper: dependency and security alert tickets, the
+// tested tag, the chart's ticks (docs/flows.md, "Features"), for the repositories whose listing was due (all of them when polled).
 import type { Issue } from "../ports/tracker";
-import { fileDependencyTickets, moveTestedTag } from "./code";
+import { fileAlertTickets, fileDependencyTickets, moveTestedTag } from "./code";
 import { fire, pick } from "./engine";
 import { type Repo, SLOT } from "./repos";
 import type { Flowee } from "./service";
 
 export async function housekeeping(f: Flowee, repos: Repo[] = f.tracker.list) {
   await fileDependencyTickets(f, repos).catch((e) => console.error("dependency tickets", e));
+  await fileAlertTickets(f, repos).catch((e) => console.error("security alert tickets", e));
   await moveTestedTag(f, repos).catch((e) => console.error("tested tag", e));
   if (!f.flow.options.ticks?.length) return;
   const slots = new Set(repos.map((r) => r.slot));

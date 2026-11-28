@@ -6,7 +6,7 @@ One flow, three independent choices, each written as switches under `features`:
 |---|---|---|
 | **Branching**, exactly one | **Single branch**: commits straight to the main branch (subject ending ` (#n)`), the tester tests the main branch. **Feature branches**: one branch and one pull (merge) request per ticket, checks green before the hand-off, merged on the tester's pass. | `pullRequests` off / on |
 | **Versioning**, with either branching | Off, or on: a test card reaches the owner only once a published version contains the ticket's code, saying `📦 In <version> or later`; the `tested` tag follows. | `releases` |
-| **More options**, each on its own | `uiReview` (needs `paths`, `addedFiles` or `addedLines`), `dependencyTickets` (needs a tracker with pull requests), `userFeedback` (`autoTriage` on or off). | as named |
+| **More options**, each on its own | `uiReview` (needs `paths`, `addedFiles` or `addedLines`), `dependencyTickets` (needs a tracker with pull requests), `securityAlertTickets` (GitHub's Dependabot alerts), `userFeedback` (`autoTriage` on or off). | as named |
 
 ## Starting points
 
@@ -57,6 +57,9 @@ refused.
 | `features.dependencyTickets` | `true` or object | off | The cron files one ticket per open pull request of these authors (`deps: <title> (PR #p)`, body `Pull request: #p`); its hand-off needs that pull request merged. |
 | `features.dependencyTickets.authors` | array | `["dependabot[bot]"]` | Pull request authors. |
 | `features.dependencyTickets.labels` | array | `[]` | Labels the ticket gets (e.g. `not file related`). |
+| `features.securityAlertTickets` | `true` or object | off | Every open security alert of a repository (GitHub: Dependabot alerts) becomes one ticket in the first state (`security: <package> (<severity>): <summary> (alert #a)`, body `Security alert: #a`), never twice: a `dependabot_alert` delivery files a new one at once, a check of every open alert every `checkHours` catches the rest. A fixed or dismissed alert changes nothing; its ticket stays as it is. Needs the token permission **Dependabot alerts: read**; without it the owner is told once. GitLab repositories are skipped. |
+| `features.securityAlertTickets.labels` | array | `["bug"]` | Labels the ticket gets besides the first state's. |
+| `features.securityAlertTickets.checkHours` | integer 1–168 | `6` | Hours between two checks of every open alert per repository. |
 | `features.userFeedback` | `true` or object | off (the wizard always sets it) | User feedback: tickets carrying `label` are untrusted text from outside the team. With `autoTriage` they go to `role` automatically (in any state) until `triage` or `checked` removes the label; without it a new ticket with the label waits for a human first: the cron moves it from `needs triage` to the owner's inbox as a card (triage it, drop it, or answer the reporter), and the owner's answer removes the label and hands it to the board. |
 | `features.userFeedback.label` | string | `feedback` | The label that marks user feedback (an outside service or the reporter's form sets it). |
 | `features.userFeedback.role` | string | `board` | The role that triages it. |
@@ -73,6 +76,7 @@ refused.
 | `releases` | `awaiting release` (`hold`) | | an escalated `Kind: test` card waits until the published build has the ticket's commits; the cron moves it to the owner; `📦 In <version> or later` on test cards; `testedTag` moved forward by the cron |
 | `uiReview` | | | a `pass` whose changes (every file of the open pull request, else the ticket's commits) touch the UI goes to `board review` and needs an owner card |
 | `dependencyTickets` | | `merge` | the cron files one ticket per open pull request of `authors`; its hand-off needs that pull request merged |
+| `securityAlertTickets` | | | a `dependabot_alert` delivery, and a check every `checkHours`, file one ticket per open security alert in the first state, found again by `Security alert: #a` in its body |
 | `userFeedback` | | `checked` (`autoTriage`); the cron's `feedback` tick (without) | `autoTriage`: a ticket with `label` goes only to `role`, in any state, until `triage` or `checked` removes the label; without: a new one goes to the owner's inbox first, the answer removes the label |
 
 ## GitHub token permissions
@@ -90,6 +94,7 @@ A fine-grained token limited to the workspace's repositories. The base flow need
 | `builtin:samples` (extension) | does a path exist on main | **Contents: read** |
 | `uiReview` | the files and lines of the ticket's commits | **Contents: read** |
 | `dependencyTickets` | list open pull requests, read one, file a ticket | **Pull requests: read**, **Issues: read and write** |
+| `securityAlertTickets` | list the open Dependabot alerts, read one, file a ticket | **Dependabot alerts: read** (classic: `security_events`, or `repo` for a private repository); without it the owner is told once |
 | `userFeedback` | labels only | (base) |
 
 Without `tracker.project`, a fine-grained token limited to the workspace's repositories is enough and safest.

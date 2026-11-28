@@ -1,7 +1,7 @@
 // The GitHub adapter's optional capabilities over the REST API: branches and files, pull requests, checks,
-// releases, tags. docs/adapters.md lists the fine-grained token permission each one needs.
+// releases, tags, Dependabot alerts. docs/adapters.md lists the fine-grained token permission each one needs.
 import { Fail } from "../core/errors";
-import { type Branches, type Change, type CheckRun, type Checks, type PullRequest, type PullRequests, RECENT_RELEASES, type Release, type Releases, type Tags } from "../ports/tracker";
+import { type Branches, type Change, type CheckRun, type Checks, type PullRequest, type PullRequests, RECENT_RELEASES, type Release, type Releases, type SecurityAlert, type SecurityAlerts, type Tags } from "../ports/tracker";
 import type { GitHub } from "./tracker-github";
 
 const gone = (e: unknown) => (e as { gh?: number }).gh === 404;
@@ -194,5 +194,51 @@ export class GitHubTags implements Tags {
   async move(name: string, sha: string) {
     if ((await this.get(name)) === null) await this.gh.req("POST", `${this.gh.r}/git/refs`, `creating the tag ${name}`, { ref: `refs/tags/${name}`, sha });
     else await this.gh.req("PATCH", `${this.gh.r}/git/refs/tags/${enc(name)}`, `moving the tag ${name}`, { sha, force: true });
+  }
+}
+
+interface GhAlert {
+  number: number;
+  state: SecurityAlert["state"];
+  html_url: string;
+  dependency: { package: { ecosystem: string; name: string }; manifest_path: string };
+  security_advisory: { ghsa_id: string; summary: string; severity: string };
+  security_vulnerability: { severity: string; first_patched_version: { identifier: string } | null };
+}
+
+const alert = (a: GhAlert): SecurityAlert => ({
+  number: a.number,
+  state: a.state,
+  package: a.dependency.package.name,
+  ecosystem: a.dependency.package.ecosystem,
+  manifest: a.dependency.manifest_path,
+  severity: a.security_vulnerability?.severity ?? a.security_advisory.severity,
+  summary: a.security_advisory.summary,
+  advisory: a.security_advisory.ghsa_id,
+  patched: a.security_vulnerability?.first_patched_version?.identifier ?? null,
+  url: a.html_url,
+});
+
+/** Dependabot alerts (REST /dependabot/alerts, cursor-paged); 403 also when Dependabot alerts are off for the repository. */
+export class GitHubAlerts implements SecurityAlerts {
+  permission = 'the repository permission "Dependabot alerts: Read-only" (fine-grained token; classic: security_events, or repo for a private repository)';
+
+  constructor(private gh: GitHub) {}
+
+  private refused(e: unknown, list: boolean): never {
+    const s = (e as { gh?: number }).gh;
+    if (s === 403 || (list && s === 404)) throw new Fail(403, "forbidden", `The token may not read the Dependabot alerts, or they are off for the repository; it needs ${this.permission}.`);
+    throw e;
+  }
+
+  async open(): Promise<SecurityAlert[]> {
+    const all = await this.gh.linked<GhAlert>(`${this.gh.r}/dependabot/alerts?state=open&per_page=100`, "the open Dependabot alerts").catch((e) => this.refused(e, true));
+    return all.map(alert);
+  }
+
+  async get(number: number): Promise<SecurityAlert> {
+    const a = await orNull(this.gh.req<GhAlert>("GET", `${this.gh.r}/dependabot/alerts/${number}`, `Dependabot alert #${number}`)).catch((e) => this.refused(e, false));
+    if (!a) throw new Fail(404, "not_found", `Dependabot alert #${number} does not exist.`);
+    return alert(a);
   }
 }

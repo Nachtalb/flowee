@@ -150,4 +150,17 @@ export const GH = {
   release: (repo: string, tag: string) => ({ action: "published", release: { id: 7, tag_name: tag, name: tag, draft: false }, repository: repository(repo), sender }),
   create: (repo: string, ref: string, ref_type = "tag") => ({ ref, ref_type, master_branch: "main", repository: repository(repo), sender }),
   ping: (repo: string) => ({ zen: "Keep it logically awesome.", hook_id: 1, hook: { type: "Repository", id: 1, events: ["issues"] }, repository: repository(repo), sender }),
+  alert: (repo: string, number: number, action = "created") => ({
+    action,
+    alert: {
+      number,
+      state: action === "created" || action.endsWith("reopened") ? "open" : action === "fixed" ? "fixed" : "dismissed",
+      dependency: { package: { ecosystem: "npm", name: "lodash" }, manifest_path: "package-lock.json", scope: "runtime" },
+      security_advisory: { ghsa_id: "GHSA-aaaa-bbbb-cccc", summary: "Prototype pollution in lodash", severity: "high" },
+      security_vulnerability: { package: { ecosystem: "npm", name: "lodash" }, severity: "high", vulnerable_version_range: "< 4.17.21", first_patched_version: { identifier: "4.17.21" } },
+      html_url: `https://github.com/${repo}/security/dependabot/${number}`,
+    },
+    repository: repository(repo),
+    sender,
+  }),
 };

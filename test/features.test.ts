@@ -50,7 +50,7 @@ describe("terms", () => {
 describe("pruning", () => {
   it("removes the states, transitions, roles, commands and ticks of a switched-off feature", () => {
     const { chart, options } = tagged();
-    expect([...featuresOf(chart, options)]).toEqual(["samples", "pullRequests"]);
+    expect([...featuresOf(chart, options)]).toEqual(["samples", "pullRequests", "securityAlertTickets"]);
     const off = prune(chart, options, resolve({}));
     expect(off.chart.states.parked).toBeUndefined();
     expect(off.chart.states.ready.on?.park).toBeUndefined();
@@ -92,6 +92,9 @@ describe("the workspace document's features", () => {
     const t = tagged();
     expect(featureProblems(doc({ dependencyTickets: true }) as never, t, { github: ["branches"] })).toEqual(["$.features.dependencyTickets: the flow tags no 'dependencyTickets'.".replace("the flow tags no 'dependencyTickets'.", "the inline flow has no feature 'dependencyTickets'."), "$.features.dependencyTickets: the tracker 'github' cannot do pull requests."]);
     expect(featureProblems(doc({ uiReview: { paths: ["ui/**"] } }) as never, t, { github: ["pulls"] })).toEqual(["$.features.uiReview: the inline flow has no feature 'uiReview'.", "$.features.uiReview: the tracker 'github' cannot do branches."]);
+    // any flow has it; a mixed workspace needs one tracker with alerts
+    expect(featureProblems(doc({ securityAlertTickets: true }) as never, t, { github: ["branches"] })).toEqual(["$.features.securityAlertTickets: the tracker 'github' cannot do security alerts."]);
+    expect(featureProblems(doc({ securityAlertTickets: true }) as never, t, { github: ["alerts"] })).toEqual([]);
   });
 
   it("drop a switched-off feature's role from the flow, so an instance of it is refused", () => {

@@ -11,6 +11,8 @@ export type TrackerEvent =
   | { kind: "checks"; repo: string; sha: string }
   | { kind: "release"; repo: string; tag: string }
   | { kind: "tag"; repo: string; tag: string; sha: string | null }
+  /** A security alert opened (created, reopened) or closed (fixed, dismissed). */
+  | { kind: "alert"; repo: string; number: number; action: "opened" | "closed" }
   | { kind: "ping"; repo: string };
 
 /** One inbound delivery: its headers and its raw body (signatures are over the exact bytes). */
@@ -41,6 +43,8 @@ export interface Hooks {
   status(url: string): Promise<HookStatus | null>;
   /** What the token needs to register the hook, in words for the owner. */
   permission: string;
+  /** The events the hook subscribes to, when the tracker names them; a change registers the hook again. */
+  events?: readonly string[];
   /** Where the owner adds a hook by hand, in words. */
   manual: string;
 }

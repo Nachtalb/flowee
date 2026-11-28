@@ -25,6 +25,7 @@ const FULL: Complete<Omit<WorkspaceDoc, "flow">> & { flow: { preset: string } } 
     samples: { root: "Samples/", notNeededLabel: "no sample" },
     uiReview: { paths: ["ui/**"], addedFiles: ["views/**"], addedLines: ["@Composable"], ignore: ["test/**"] },
     dependencyTickets: { authors: ["dependabot[bot]"], labels: ["deps"] },
+    securityAlertTickets: { labels: ["bug", "security"], checkHours: 12 },
     userFeedback: { label: "user-report", role: "board", autoTriage: false },
     untrustedReports: { label: "feedback", role: "board" },
   },
@@ -130,13 +131,15 @@ describe("the schema", () => {
   it("names each repository's tracker: kind, path form, own token, a board only with GitHub, unique per tracker", () => {
     const d = (repos: unknown[], extra: Record<string, unknown> = {}) => ({ ...JSON.parse(JSON.stringify(FULL)), tracker: { repos, token: "GH", ...extra } });
     expect(validate(d(["acme/app", { repo: "grp/sub/deep/lib", type: "gitlab", token: "GL" }]))).toEqual([]);
-    expect(validate(d(["grp/sub/lib"], { type: "gitlab" }))).toEqual([]);
+    expect(validate({ ...d(["grp/sub/lib"], { type: "gitlab" }), features: { ...FULL.features, securityAlertTickets: false } })).toEqual([]);
+    // GitLab has no security alerts: one GitHub repository is enough for the switch, none is refused
+    expect(validate(d(["grp/sub/lib"], { type: "gitlab" }))).toEqual(["$.features.securityAlertTickets: the tracker 'gitlab' cannot do security alerts."]);
     expect(validate(d(["grp/sub/lib"]))).toEqual(["$.tracker.repos[0]: 'grp/sub/lib' is no GitHub repository (owner/name)."]);
     expect(validate(d(["acme/app", { repo: "grp/lib", type: "gitlab" }]))).toEqual([
       "$.tracker.repos[1].token: a repository on GitLab while tracker.type is 'github' needs its own token.",
     ]);
     expect(validate(d([{ repo: "acme/app", type: "bitbucket" }]))).toEqual(['$.tracker.repos[0].type: must be one of "github", "gitlab".']);
-    expect(validate(d(["grp/lib"], { type: "gitlab", project: { owner: "acme", number: 1 } }))).toEqual([
+    expect(validate({ ...d(["grp/lib"], { type: "gitlab", project: { owner: "acme", number: 1 } }), features: {} })).toEqual([
       "$.tracker.project: a GitHub project board needs at least one GitHub repository.",
     ]);
     // the same path on two trackers is two repositories; twice on one tracker is refused
@@ -180,7 +183,7 @@ describe("export and import", () => {
     expect(r.export("shop")).toEqual(shop);
     const clash = { ...(workspaces.workspaces[1] as unknown as WorkspaceDoc), id: "third" };
     expect(() => r.import(clash)).toThrow("another workspace is bound to the same chat and topic");
-    expect(r.list().map((w) => w.id)).toEqual(["shop", "other", "multi", "viewer", "deps", "suite", "hooks", "hooks2", "mixed", "mixrel", "hooksgl", "relmain", "branchy", "crew", "squad", "desk", "team", "duo", "fb", "keyed", "keyed2", "strict"]);
+    expect(r.list().map((w) => w.id)).toEqual(["shop", "other", "multi", "viewer", "deps", "suite", "hooks", "hooks2", "alerts", "mixed", "mixrel", "hooksgl", "relmain", "branchy", "crew", "squad", "desk", "team", "duo", "fb", "keyed", "keyed2", "strict"]);
     expect(() => r.importAll({ flowee: 1, workspaces: [shop, shop] })).toThrow("$.workspaces[1].id: 'shop' is used twice.");
     expect(r.list()).toHaveLength(workspaces.workspaces.length);
   });

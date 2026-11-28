@@ -321,6 +321,42 @@
             }
           ]
         },
+        "securityAlertTickets": {
+          "description": "One ticket per open security alert of a repository (GitHub: Dependabot alerts), filed in the first state, never twice.",
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [],
+              "properties": {
+                "labels": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "One entry."
+                  },
+                  "description": "Labels the filed ticket gets besides the first state's.",
+                  "default": [
+                    "bug"
+                  ]
+                },
+                "checkHours": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 168,
+                  "default": 6,
+                  "description": "Hours between two checks of every open alert; a delivery (dependabot_alert) files a new alert at once."
+                }
+              },
+              "description": "On, with these options."
+            },
+            {
+              "type": "boolean",
+              "description": "true: on with the defaults; false: off."
+            }
+          ]
+        },
         "userFeedback": {
           "description": "User feedback: tickets carrying `label` are triaged by `role` automatically (autoTriage) or wait for a human first.",
           "oneOf": [

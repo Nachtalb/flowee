@@ -73,6 +73,11 @@ describe("GitHub deliveries", () => {
     expect(p("status", GH.status(R, sha, "pending"))).toEqual([]);
     expect(p("release", GH.release(R, "v2.0"))).toEqual([{ kind: "release", repo: R, tag: "v2.0" }]);
     expect(p("ping", GH.ping(R))).toEqual([{ kind: "ping", repo: R }]);
+    expect(p("dependabot_alert", GH.alert(R, 4))).toEqual([{ kind: "alert", repo: R, number: 4, action: "opened" }]);
+    expect(p("dependabot_alert", GH.alert(R, 4, "auto_reopened"))[0]).toMatchObject({ action: "opened" });
+    expect(p("dependabot_alert", GH.alert(R, 4, "dismissed"))[0]).toMatchObject({ action: "closed" });
+    expect(p("dependabot_alert", GH.alert(R, 4, "fixed"))[0]).toMatchObject({ action: "closed" });
+    expect(p("dependabot_alert", GH.alert(R, 4, "assignees_changed"))).toEqual([]);
     expect(p("star", { action: "created", repository: { full_name: R } })).toEqual([]);
     expect(gh.hooks.parse(d({ "x-github-event": "issues" }, "not json"))).toEqual([]);
   });

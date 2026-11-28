@@ -48,6 +48,7 @@ command (`next`, `handoff`, `pass`, …) still reads the ticket from the tracker
 | `create`, `delete`, `push` of a tag / `Tag Push Hook` | tag moved | the ticks of every open ticket of that repository (`releases.source: tag`), the `tested` tag |
 | `release` / `Release Hook` | release published | the ticks (a card held in `awaiting release` is released when the release has its code), the `tested` tag |
 | `pull_request` / `Merge Request Hook` | pull request opened, updated, merged, closed | opened by a `dependencyTickets` author: the pull request is read once and becomes a ticket |
+| `dependabot_alert` (GitHub only) | security alert opened (created, reopened) or closed (fixed, dismissed) | opened, with `securityAlertTickets`: the alert is read once and becomes a ticket unless it has one; closed: nothing |
 | `check_suite`, `status` (and `check_run`) / `Pipeline Hook`, `Job Hook` | checks finished for a commit | with `releases.checks`: the `tested` tag |
 | `ping` (GitHub sends one when the hook is created) | ping | marks the hook alive |
 

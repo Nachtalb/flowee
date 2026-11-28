@@ -151,3 +151,56 @@ export class FakeCode {
     return;
   }
 }
+
+/** The fake GitHub's Dependabot alerts (/repos/R/dependabot/alerts), cursor-paged with a Link header as GitHub pages them. */
+export class FakeAlerts {
+  alerts: Record<string, any>[] = [];
+  /** The token may read the alerts (else 403, as GitHub answers a token without "Dependabot alerts: read"). */
+  allowed = true;
+
+  constructor(private gh: FakeGitHub) {
+    const before = gh.extra;
+    gh.extra = (m, p, b, u) => this.handle(m, p, u) ?? before?.(m, p, b, u);
+  }
+
+  add(o: { number?: number; state?: string; name?: string; severity?: string; patched?: string | null } = {}) {
+    const number = o.number ?? this.alerts.length + 1;
+    const name = o.name ?? `pkg${number}`;
+    const severity = o.severity ?? "high";
+    const a = {
+      number,
+      state: o.state ?? "open",
+      dependency: { package: { ecosystem: "npm", name }, manifest_path: "package-lock.json", scope: "runtime" },
+      security_advisory: { ghsa_id: `GHSA-aaaa-bbbb-${String(number).padStart(4, "0")}`, cve_id: null, summary: `Prototype pollution in ${name}`, severity },
+      security_vulnerability: { package: { ecosystem: "npm", name }, severity, vulnerable_version_range: "< 2.0.0", first_patched_version: o.patched === null ? null : { identifier: o.patched ?? "2.0.0" } },
+      url: `https://api.github.com/repos/${this.gh.repo}/dependabot/alerts/${number}`,
+      html_url: `https://github.com/${this.gh.repo}/security/dependabot/${number}`,
+      created_at: "2026-11-01T00:00:00Z",
+      updated_at: "2026-11-01T00:00:00Z",
+    };
+    this.alerts.push(a);
+    return a;
+  }
+
+  handle(method: string, path: string, url: URL): Response | undefined {
+    const R = `/repos/${this.gh.repo}/dependabot/alerts`;
+    if (!path.startsWith(R) || method !== "GET") return;
+    if (!this.allowed) return Response.json({ message: "Resource not accessible by personal access token" }, { status: 403 });
+    if (path === R) {
+      const state = url.searchParams.get("state");
+      const per = Number(url.searchParams.get("per_page") ?? 30);
+      const after = Number(url.searchParams.get("after") ?? 0);
+      const all = this.alerts.filter((a) => !state || a.state === state);
+      const page = all.slice(after, after + per);
+      const headers: Record<string, string> = {};
+      if (after + per < all.length) {
+        const next = new URL(url);
+        next.searchParams.set("after", String(after + per));
+        headers.link = `<${next}>; rel="next"`;
+      }
+      return Response.json(page, { headers });
+    }
+    const a = this.alerts.find((x) => path === `${R}/${x.number}`);
+    return a ? Response.json(a) : Response.json({ message: "Not Found" }, { status: 404 });
+  }
+}

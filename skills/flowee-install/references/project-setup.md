@@ -96,6 +96,7 @@ read**, **Contents: read**. A `tracker.project` board needs a classic token with
 | `samples` | **Contents: read** |
 | `uiReview` | **Contents: read** (with pull requests: **Pull requests: read**) |
 | `dependencyTickets` | **Pull requests: read**, **Issues: read and write** |
+| `securityAlertTickets` | **Dependabot alerts: read** (classic: `security_events`, or `repo` for a private repository) |
 | `userFeedback` | (base) |
 | webhooks (`sync.webhooks: auto`, the default) | **Webhooks: read and write** (Flowee registers the hook itself; without it the workspace polls) |
 

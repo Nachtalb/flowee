@@ -9,7 +9,7 @@ them as three independent things:
 |---|---|---|
 | **Branching**, exactly one | **Single branch**: the agents commit straight to the main branch, the tester tests the main branch. **Feature branches**: one branch and one pull (merge) request per ticket, its checks green before the hand-off, merged on the tester's pass. | `pullRequests` off / on |
 | **Versioning**, with either branching | Off, or on: the owner gets a test card only once a published version contains the ticket's code, the card says `📦 In <version> or later`, and the `tested` tag follows the tested tickets. | `releases` |
-| **More options**, each on its own | UI review (needs the paths that count as UI), dependency tickets (needs a tracker with pull requests), user feedback (triaged automatically, or by a human first). | `uiReview`, `dependencyTickets`, `userFeedback` |
+| **More options**, each on its own | UI review (needs the paths that count as UI), dependency tickets (needs a tracker with pull requests), security alert tickets (GitHub's Dependabot alerts), user feedback (triaged automatically, or by a human first). | `uiReview`, `dependencyTickets`, `securityAlertTickets`, `userFeedback` |
 
 Every combination loads and walks (test/branching.test.ts: 3 branchings, counting both mergers, × versioning on
 and off × the 16 combinations of the other four). A combination is refused only for a real dependency, in one
@@ -102,6 +102,22 @@ Not a switch any more: `flows/extensions/samples.json`, shipped as an example of
 |---|---|
 | The cron files one ticket per open pull request of `authors` (default `dependabot[bot]`): `deps: <title> (PR #p)`, body `Pull request: #p`, labels `labels` | `fileDependencyTickets` |
 | The developer merges it (`merge`, checks green) and hands it off; `handoff` needs it merged | `isDependencyTicket`, `merged` |
+
+## `securityAlertTickets`: one ticket per open security alert
+
+`dependencyTickets` covers dependency pull requests only; an alert without one (no fixed version yet, version updates
+switched off) would reach nobody. With this switch every open alert of a repository (GitHub: its Dependabot alerts)
+becomes one ticket in the first state, labelled `labels` (default `bug`). No part of the chart: any flow has it.
+
+| Adds | How |
+|---|---|
+| A `dependabot_alert` delivery (created, reopened) re-reads the one alert and files its ticket: `security: <package> (<severity>): <summary> (alert #a)`, body `Security alert: #a`, the alert's link, package, manifest, advisory and the fixed version | `fileAlertTicketOf` |
+| A check of every open alert per repository every `checkHours` (default 6) catches what no delivery brought; never on the minute's tick | `fileAlertTickets` (housekeeping) |
+| Never twice: the store remembers each filed alert, and an open ticket's `Security alert: #a` finds it again when the store does not. A fixed or dismissed alert changes nothing: its ticket is neither closed nor reopened by Flowee | |
+| A token without **Dependabot alerts: read** (or Dependabot alerts off for the repository): the owner gets one notice; the checks go on quietly and file once the token may | |
+
+GitLab: no equivalent (vulnerability findings are an Ultimate feature with another API); a mixed workspace files the
+alerts of its GitHub repositories, a GitLab-only workspace with the switch is refused.
 
 ## `userFeedback`: tickets from users, triaged automatically or by a human first
 

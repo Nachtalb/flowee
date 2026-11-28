@@ -32,6 +32,8 @@ export const bindings: Record<string, string> = {
   ...Object.fromEntries(who.map((w) => [`FB_${w.toUpperCase()}`, hash(`f-${w}`)])),
   HOOKS2_BOARD: hash("k-board"),
   HOOKS2_OWNER: hash("k-owner"),
+  ALERTS_BOARD: hash("a-board"),
+  ALERTS_OWNER: hash("a-owner"),
   HOOKSGL_BOARD: hash("g-board"),
   HOOKSGL_OWNER: hash("g-owner"),
   KEYED_KEY: hash("key-keyed"),

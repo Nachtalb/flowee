@@ -5,7 +5,7 @@
 // is polled as before. Events are hints: every command still re-reads the ticket from the tracker.
 import type { Delivery, TrackerEvent } from "../ports/hooks";
 import type { Issue, IssuePatch } from "../ports/tracker";
-import { fileDependencyTicket, moveTestedTag } from "./code";
+import { fileAlertTicketOf, fileDependencyTicket, moveTestedTag } from "./code";
 import { Fail } from "./errors";
 import { tickTicket } from "./housekeeping";
 import { type Repo, SLOT } from "./repos";
@@ -246,6 +246,7 @@ export class Webhooks {
       else if (e.kind === "release" || e.kind === "tag") released = tested = true;
       else if (e.kind === "pull" && e.action === "opened" && f.s.features.dependencyTickets?.authors.includes(e.author) && r.tracker.pulls)
         await fileDependencyTicket(f, r, await r.tracker.pulls.get(e.number));
+      else if (e.kind === "alert" && e.action === "opened") await fileAlertTicketOf(f, r, e.number);
     }
     for (const n of tickets) if (await this.refresh(r, n)) tested = true;
     if (released) for (const i of this.mirrored(r)) if (!tickets.has(i.n % SLOT)) await tickTicket(f, i);
@@ -367,11 +368,11 @@ export class Webhooks {
   }
 
   /**
-   * Registration follows the option, the URL, the repositories and each repository's token: once per change, and
+   * Registration follows the option, the URL, the repositories, the events and each repository's token: once per change, and
    * retried while refused. The token is compared by a digest kept only in the store.
    */
   private async configure() {
-    const want = JSON.stringify({ o: this.option, r: this.f.tracker.list.map((r) => [r.repo, this.url(r)]) });
+    const want = JSON.stringify({ o: this.option, r: this.f.tracker.list.map((r) => [r.repo, this.url(r), ...(r.tracker.hooks?.events ? [r.tracker.hooks.events.join(",")] : [])]) });
     const changed = this.meta("hooks:config") !== want;
     const now = this.f.clock.now();
     for (const r of this.f.tracker.list) {

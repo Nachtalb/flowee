@@ -97,7 +97,7 @@ describe.each(Object.keys(HARNESSES) as TrackerKind[])("tracker contract: %s", (
   });
 
   it("offers exactly the capabilities its kind declares", () => {
-    const has = (["board", "branches", "pulls", "checks", "releases", "tags"] as Capability[]).filter((c) => t[c]);
+    const has = (["board", "branches", "pulls", "checks", "releases", "tags", "alerts"] as Capability[]).filter((c) => t[c]);
     expect(has).toEqual(TRACKER_KINDS[kind].capabilities);
   });
 

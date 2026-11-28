@@ -536,6 +536,48 @@
     },
     {
       "flowee": 1,
+      "id": "alerts",
+      "flow": {
+        "preset": "trunk"
+      },
+      "features": {
+        "securityAlertTickets": true
+      },
+      "tracker": {
+        "type": "github",
+        "repos": [
+          "acme/alerts"
+        ],
+        "token": "GITHUB_TOKEN"
+      },
+      "roles": [
+        {
+          "instance": "board",
+          "role": "board",
+          "secret": "ALERTS_BOARD"
+        },
+        {
+          "instance": "owner",
+          "role": "owner",
+          "secret": "ALERTS_OWNER"
+        }
+      ],
+      "owners": [
+        {
+          "name": "Cy",
+          "chat": "703"
+        }
+      ],
+      "chat": {
+        "type": "telegram",
+        "token": "TELEGRAM_BOT_TOKEN",
+        "webhookSecret": "TG_WEBHOOK_SECRET",
+        "chatId": "703",
+        "publicUrl": "https://flow.test"
+      }
+    },
+    {
+      "flowee": 1,
       "id": "mixed",
       "flow": {
         "preset": "trunk"

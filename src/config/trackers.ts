@@ -21,7 +21,7 @@ export const TRACKER_KINDS = {
     api: "https://api.github.com",
     repo: /^[\w.-]+\/[\w.-]+$/,
     repoForm: "owner/name",
-    capabilities: ["board", "branches", "pulls", "checks", "releases", "tags"],
+    capabilities: ["board", "branches", "pulls", "checks", "releases", "tags", "alerts"],
   },
   gitlab: {
     name: "GitLab",

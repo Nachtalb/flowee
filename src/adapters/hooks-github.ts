@@ -6,7 +6,7 @@ import { Fail } from "../core/errors";
 import type { Delivery, Hooks, HookStatus, TrackerEvent } from "../ports/hooks";
 import type { GitHub } from "./tracker-github";
 
-export const GITHUB_EVENTS = ["issues", "issue_comment", "push", "create", "delete", "pull_request", "check_suite", "status", "release"];
+export const GITHUB_EVENTS = ["issues", "issue_comment", "push", "create", "delete", "pull_request", "check_suite", "status", "release", "dependabot_alert"];
 
 interface GhHook {
   id: number;
@@ -34,6 +34,7 @@ function status(h: GhHook): HookStatus {
 export class GitHubHooks implements Hooks {
   permission = 'the repository permission "Webhooks: Read and write" (fine-grained token; classic: admin:repo_hook)';
   manual = "the repository's Settings → Webhooks → Add webhook (content type application/json)";
+  events = GITHUB_EVENTS;
 
   constructor(private gh: GitHub) {}
 
@@ -93,6 +94,11 @@ export class GitHubHooks implements Hooks {
         return p.state !== "pending" && p.sha ? [{ kind: "checks", repo, sha: p.sha }] : [];
       case "release":
         return p.release?.tag_name ? [{ kind: "release", repo, tag: String(p.release.tag_name) }] : [];
+      case "dependabot_alert": {
+        const a = p.action;
+        const action = a === "created" || a === "reopened" || a === "auto_reopened" ? "opened" : a === "fixed" || a === "dismissed" || a === "auto_dismissed" ? "closed" : null;
+        return action && p.alert?.number ? [{ kind: "alert", repo, number: Number(p.alert.number), action }] : [];
+      }
     }
     return [];
   }

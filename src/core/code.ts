@@ -1,7 +1,8 @@
 // Guards, actions and housekeeping of the code features (docs/configuration.md, "Features"): branches and pull
-// requests, CI checks, releases and the tested tag, paths on the main branch, UI review, dependency tickets, user feedback.
+// requests, CI checks, releases and the tested tag, paths on the main branch, UI review, dependency and security alert
+// tickets, user feedback.
 // Each reaches the tracker of the ticket's repository through its optional capabilities.
-import { capability, type Change, type Issue, type PullRequest, type Release, type Tracker } from "../ports/tracker";
+import { capability, type Change, type Issue, type PullRequest, type Release, type SecurityAlert, type Tracker } from "../ports/tracker";
 import { type Card, parseCard } from "./card";
 import type { Action, Caller, Ctx, Guard } from "./engine";
 import { Fail } from "./errors";
@@ -442,4 +443,101 @@ export async function fileDependencyTicket(f: Flowee, repo: Repo, p: PullRequest
   f.entered(i.n, f.flow.initial);
   if (m.status && f.tracker.board) await f.tracker.board.setStatus(i, m.status);
   f.db.exec("INSERT OR REPLACE INTO meta VALUES (?, ?)", key, String(i.n));
+}
+
+const ALERT = /^Security alert: #(\d+)\s*$/m;
+const HOUR = 3600e3;
+const metaOf = (f: Flowee, k: string) => f.rows<{ v: string }>("SELECT v FROM meta WHERE k = ?", k)[0]?.v;
+const setMeta = (f: Flowee, k: string, v: string) => void f.db.exec("INSERT OR REPLACE INTO meta VALUES (?, ?)", k, v);
+const alertKey = (repo: Repo, n: number) => `alert:${repo.repo}#${n}`;
+
+/** Every open security alert becomes a ticket, filed once (feature securityAlertTickets); per repository at most every checkHours. */
+export async function fileAlertTickets(f: Flowee, repos: Repo[] = f.tracker.list) {
+  const a = f.s.features.securityAlertTickets;
+  if (!a) return;
+  const now = f.clock.now();
+  for (const repo of repos) {
+    const alerts = repo.tracker.alerts;
+    const key = `alerts:checked:${repo.repo}`;
+    if (!alerts || now - Number(metaOf(f, key) ?? 0) < a.checkHours * HOUR) continue;
+    // set first: a failing check waits its hours too instead of retrying every pass
+    setMeta(f, key, String(now));
+    const open = await readAlerts(f, repo, () => alerts.open());
+    if (!open?.length) continue;
+    const filed = await alertTickets(f, repo);
+    for (const al of open) await fileAlertTicket(f, repo, al, filed);
+  }
+}
+
+/** The alert a delivery names, re-read: a ticket when it is open and has none. */
+export async function fileAlertTicketOf(f: Flowee, repo: Repo, number: number) {
+  const alerts = repo.tracker.alerts;
+  if (!f.s.features.securityAlertTickets || !alerts || metaOf(f, alertKey(repo, number))) return;
+  let al: SecurityAlert | null;
+  try {
+    al = await readAlerts(f, repo, () => alerts.get(number));
+  } catch (e) {
+    if (e instanceof Fail && e.code === "not_found") return;
+    throw e;
+  }
+  if (al) await fileAlertTicket(f, repo, al, await alertTickets(f, repo));
+}
+
+/** The repository's open tickets that name an alert (`Security alert: #a`): alert -> ticket. */
+async function alertTickets(f: Flowee, repo: Repo): Promise<Map<number, number>> {
+  const out = new Map<number, number>();
+  for (const i of await f.events.openIssues()) {
+    const m = Math.floor(i.n / SLOT) === repo.slot && ALERT.exec(i.body ?? "");
+    if (m) out.set(Number(m[1]), i.n);
+  }
+  return out;
+}
+
+/** Reads the alerts; a token that may not: null, and the owner is told once until a read works again. */
+async function readAlerts<T>(f: Flowee, repo: Repo, read: () => Promise<T>): Promise<T | null> {
+  const key = `alerts:denied:${repo.repo}`;
+  try {
+    const out = await read();
+    f.db.exec("DELETE FROM meta WHERE k = ?", key);
+    return out;
+  } catch (e) {
+    if (!(e instanceof Fail && e.code === "forbidden")) throw e;
+    if (metaOf(f, key)) return null;
+    setMeta(f, key, String(f.clock.now()));
+    console.warn("security alerts", repo.repo, e.message);
+    const name = f.tracker.multi ? `${repo.alias} (${repo.repo})` : repo.repo;
+    await f.envoy
+      ?.notice?.(`Security alerts of ${name} cannot become tickets: the token may not read them, or Dependabot alerts are off there. Give the token ${repo.tracker.alerts?.permission}.`)
+      .catch((x) => console.warn("alerts notice", x));
+    return null;
+  }
+}
+
+/** The ticket of one open alert, filed in the initial state unless the store or an open ticket's marker has it. */
+async function fileAlertTicket(f: Flowee, repo: Repo, al: SecurityAlert, filed: Map<number, number>) {
+  const a = f.s.features.securityAlertTickets;
+  const key = alertKey(repo, al.number);
+  if (!a || al.state !== "open" || metaOf(f, key)) return;
+  const had = filed.get(al.number);
+  if (had !== undefined) return setMeta(f, key, String(had));
+  const m = f.flow.meta(f.flow.initial);
+  const title = `security: ${al.package} (${al.severity}): ${al.summary}`.slice(0, 100) + ` (alert #${al.number})`;
+  const body = [
+    `Security alert: #${al.number}`,
+    "",
+    al.url,
+    "",
+    `- Package: \`${al.package}\` (${al.ecosystem}) in \`${al.manifest}\``,
+    `- Severity: ${al.severity}`,
+    `- Advisory: ${al.advisory}: ${al.summary}`,
+    `- Fixed in: ${al.patched ?? "no fixed version yet"}`,
+    "",
+    "## Acceptance",
+    "- the alert is closed: the dependency updated or replaced, or the alert dismissed with its reason",
+    "- the app still works",
+  ].join("\n");
+  const i = await f.tracker.createIn(repo, title, body, [...new Set([...(m.label ? [m.label] : []), ...a.labels])]);
+  f.entered(i.n, f.flow.initial);
+  if (m.status && f.tracker.board) await f.tracker.board.setStatus(i, m.status);
+  setMeta(f, key, String(i.n));
 }

@@ -85,6 +85,7 @@ export interface Tracker {
   checks?: Checks;
   releases?: Releases;
   tags?: Tags;
+  alerts?: SecurityAlerts;
   /** Webhooks: deliveries instead of polling (src/ports/hooks.ts). */
   hooks?: Hooks;
 }
@@ -186,7 +187,34 @@ export interface Tags {
   move(name: string, sha: string): Promise<void>;
 }
 
-export type Capability = "board" | "branches" | "pulls" | "checks" | "releases" | "tags";
+/** A security alert on one of the repository's dependencies (GitHub: a Dependabot alert). */
+export interface SecurityAlert {
+  /** The alert's number in its repository. */
+  number: number;
+  state: "open" | "dismissed" | "fixed" | "auto_dismissed";
+  package: string;
+  ecosystem: string;
+  /** The manifest that pulls the package in. */
+  manifest: string;
+  severity: string;
+  summary: string;
+  /** The advisory's id (GHSA-…). */
+  advisory: string;
+  /** The first version without the vulnerability, null when there is none yet. */
+  patched: string | null;
+  url: string;
+}
+
+export interface SecurityAlerts {
+  /** The open alerts; 403 forbidden when the token may not read them. */
+  open(): Promise<SecurityAlert[]>;
+  /** One alert; 404 not_found when missing, 403 forbidden when the token may not read it. */
+  get(number: number): Promise<SecurityAlert>;
+  /** What the token needs to read the alerts, in words for the owner. */
+  permission: string;
+}
+
+export type Capability = "board" | "branches" | "pulls" | "checks" | "releases" | "tags" | "alerts";
 
 const NAMES: Record<Capability, string> = {
   board: "a project board",
@@ -195,6 +223,7 @@ const NAMES: Record<Capability, string> = {
   checks: "check runs",
   releases: "releases",
   tags: "tags",
+  alerts: "security alerts",
 };
 
 export function capability<K extends Capability>(t: Tracker, k: K): NonNullable<Tracker[K]> {

@@ -53,6 +53,10 @@ export const FEATURES_SCHEMA: S = {
       authors: strs("Pull request authors whose pull requests become tickets.", { default: ["dependabot[bot]"], minItems: 1 }),
       labels: strs("Labels the filed ticket gets.", { default: [] }),
     }),
+    securityAlertTickets: feature("One ticket per open security alert of a repository (GitHub: Dependabot alerts), filed in the first state, never twice.", {
+      labels: strs("Labels the filed ticket gets besides the first state's.", { default: ["bug"] }),
+      checkHours: { type: "integer", minimum: 1, maximum: 168, default: 6, description: "Hours between two checks of every open alert; a delivery (dependabot_alert) files a new alert at once." },
+    }),
     userFeedback: feature("User feedback: tickets carrying `label` are triaged by `role` automatically (autoTriage) or wait for a human first.", {
       label: str("The label that marks user feedback.", { default: "feedback" }),
       role: str("The role that triages it.", { default: "board" }),
@@ -68,7 +72,7 @@ export const FEATURES_SCHEMA: S = {
 /** Capabilities per tracker type. */
 export const TRACKER_CAPABILITIES: Record<string, Capability[]> = Object.fromEntries(Object.entries(TRACKER_KINDS).map(([k, v]) => [k, v.capabilities]));
 
-const NAMES: Record<Capability, string> = { board: "a project board", branches: "branches", pulls: "pull requests", checks: "check runs", releases: "releases", tags: "tags" };
+const NAMES: Record<Capability, string> = { board: "a project board", branches: "branches", pulls: "pull requests", checks: "check runs", releases: "releases", tags: "tags", alerts: "security alerts" };
 
 /** Problems of `$.features` against the (unpruned) flow and the tracker. */
 export function featureProblems(d: WorkspaceDoc, raw: { chart: Chart; options: FlowOptions }, caps = TRACKER_CAPABILITIES): string[] {
@@ -87,6 +91,7 @@ export function featureProblems(d: WorkspaceDoc, raw: { chart: Chart; options: F
       if (lacks.length) errs.push(`$.features.${k}: the tracker '${kind}' cannot do ${lacks.map((c) => NAMES[c]).join(" or ")}.`);
     }
   }
+  if (f.securityAlertTickets && !kinds.some((k) => (caps[k] ?? []).includes("alerts"))) errs.push(`$.features.securityAlertTickets: the tracker '${kinds.join("' or '")}' cannot do ${NAMES.alerts}.`);
   const r = f.releases;
   if (r?.source === "tag" && !r.tag) errs.push("$.features.releases.tag: is required when source is 'tag'.");
   if (r?.testedTag && r.testedTag === r.tag) errs.push("$.features.releases.testedTag: must differ from releases.tag, which marks the published build.");

@@ -3,9 +3,9 @@
 import { Fail } from "../core/errors";
 import type { Hooks } from "../ports/hooks";
 import { MAX_COMMITS, TOKEN_DAYS, tooManyCommits } from "../ports/tracker";
-import type { Board, Branches, Checks, Comment, Commit, Issue, IssuePatch, PullRequests, Releases, RepoReference, Tags, TokenHelp, Tracker } from "../ports/tracker";
+import type { Board, Branches, Checks, Comment, Commit, Issue, IssuePatch, PullRequests, Releases, RepoReference, SecurityAlerts, Tags, TokenHelp, Tracker } from "../ports/tracker";
 import { GitHubHooks } from "./hooks-github";
-import { GitHubBranches, GitHubChecks, GitHubPulls, GitHubReleases, GitHubTags } from "./tracker-github-code";
+import { GitHubAlerts, GitHubBranches, GitHubChecks, GitHubPulls, GitHubReleases, GitHubTags } from "./tracker-github-code";
 
 interface GhIssue {
   number: number;
@@ -63,7 +63,7 @@ export function githubRepo(api?: string): RepoReference {
   };
 }
 
-const PERMISSION: Record<string, string> = { issues: "Issues", contents: "Contents", repository_hooks: "Webhooks", pull_requests: "Pull requests", checks: "Checks", statuses: "Commit statuses" };
+const PERMISSION: Record<string, string> = { issues: "Issues", contents: "Contents", repository_hooks: "Webhooks", pull_requests: "Pull requests", checks: "Checks", statuses: "Commit statuses", vulnerability_alerts: "Dependabot alerts" };
 
 /** A fine-grained token's permissions per feature (docs/adapters.md) and the token form filled in with them. */
 export function githubToken(api?: string): TokenHelp {
@@ -73,6 +73,7 @@ export function githubToken(api?: string): TokenHelp {
     const on = new Set(features);
     if (on.has("pullRequests")) Object.assign(p, { pull_requests: "write", checks: "read", statuses: "read", contents: "write" });
     if (on.has("dependencyTickets")) p.pull_requests ??= "read";
+    if (on.has("securityAlertTickets")) p.vulnerability_alerts = "read";
     // lets Flowee register its webhook itself (docs/webhooks.md); without it the workspace polls
     p.repository_hooks = "write";
     const owners = [...new Set(repos.map((r) => r.split("/")[0]))];
@@ -105,13 +106,33 @@ export class GitHub implements Tracker {
   checks: Checks = new GitHubChecks(this);
   releases: Releases = new GitHubReleases(this);
   tags: Tags = new GitHubTags(this);
+  alerts: SecurityAlerts = new GitHubAlerts(this);
   hooks: Hooks = new GitHubHooks(this);
 
   constructor(private c: GitHubConfig) {
     if (c.project) this.board = new ProjectBoard(this, c.project);
   }
 
-  async req<T>(method: string, path: string, what: string, body?: unknown, retried = false): Promise<T> {
+  async req<T>(method: string, path: string, what: string, body?: unknown): Promise<T> {
+    const res = await this.send(method, path, what, body);
+    return (res.status === 204 ? null : await res.json()) as T;
+  }
+
+  /** Every page of a list GitHub pages by cursor, following its Link header (`rel="next"`). */
+  async linked<T>(path: string, what: string, max = 100): Promise<T[]> {
+    const out: T[] = [];
+    const base = this.c.api ?? "https://api.github.com";
+    let next: string | null = path;
+    for (let i = 0; next && i < max; i++) {
+      const res = await this.send("GET", next, what);
+      out.push(...((await res.json()) as T[]));
+      const url = /<([^>]+)>;\s*rel="next"/.exec(res.headers.get("link") ?? "")?.[1];
+      next = url?.startsWith(base) ? url.slice(base.length) : null;
+    }
+    return out;
+  }
+
+  private async send(method: string, path: string, what: string, body?: unknown, retried = false): Promise<Response> {
     if (!this.c.token) throw new Fail(502, "github", `GitHub is not connected yet (the secret ${this.c.tokenName} is missing); nothing was changed.`);
     const res = await fetch((this.c.api ?? "https://api.github.com") + path, {
       method,
@@ -130,7 +151,7 @@ export class GitHub implements Tracker {
       const wait = Number(res.headers.get("retry-after") ?? (reset ? Math.max(0, Math.ceil(reset - Date.now() / 1000)) : 60));
       if (!retried && wait <= 2) {
         await new Promise((r) => setTimeout(r, wait * 1000));
-        return this.req(method, path, what, body, true);
+        return this.send(method, path, what, body, true);
       }
       throw new Fail(503, "rate_limited", `GitHub is rate-limiting this token for ${what}; try again in ${Number.isFinite(wait) ? wait : 60} seconds.`);
     }
@@ -139,7 +160,7 @@ export class GitHub implements Tracker {
       err.gh = res.status;
       throw err;
     }
-    return (res.status === 204 ? null : await res.json()) as T;
+    return res;
   }
 
   private async pages<T>(path: string, what: string, max = Infinity): Promise<T[]> {

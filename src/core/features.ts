@@ -58,6 +58,13 @@ export interface DependencyTicketsFeature {
   labels: string[];
 }
 
+export interface SecurityAlertTicketsFeature {
+  /** Labels the filed ticket gets besides the initial state's. */
+  labels: string[];
+  /** Hours between two checks of every open alert (the fallback for missed deliveries). */
+  checkHours: number;
+}
+
 export interface UserFeedbackFeature {
   /** The label that marks user feedback (untrusted text from outside the team). */
   label: string;
@@ -73,6 +80,7 @@ export interface Features {
   releases?: ReleasesFeature;
   uiReview?: UiReviewFeature;
   dependencyTickets?: DependencyTicketsFeature;
+  securityAlertTickets?: SecurityAlertTicketsFeature;
   userFeedback?: UserFeedbackFeature;
   /** The former samples switch, kept for an inline chart's own `samples` tags; a preset gets the extension instead. */
   samples?: SamplesOptions;
@@ -93,6 +101,7 @@ export const DEFAULTS: { [K in FeatureName]-?: NonNullable<Features[K]> } = {
   releases: { source: "release", checks: [], skip: ["docs", "chore", "test"], hold: true, versionLine: true },
   uiReview: { paths: [], addedFiles: [], addedLines: [], ignore: [] },
   dependencyTickets: { authors: ["dependabot[bot]"], labels: [] },
+  securityAlertTickets: { labels: ["bug"], checkHours: 6 },
   userFeedback: { label: "feedback", role: "board", autoTriage: true },
 };
 
@@ -104,8 +113,13 @@ export const NEEDS: Record<FeatureName, Capability[]> = {
   releases: ["releases", "tags"],
   uiReview: ["branches"],
   dependencyTickets: ["pulls"],
+  // a mixed workspace files the alerts of the repositories whose tracker has them (config/features.ts)
+  securityAlertTickets: [],
   userFeedback: [],
 };
+
+/** Features without a part in the chart (scheduled and webhook work only): every flow has them. */
+export const UNTAGGED: FeatureName[] = ["securityAlertTickets"];
 
 export function resolve(doc: FeaturesDoc = {}): Features {
   const out: Record<string, unknown> = {};
@@ -133,7 +147,7 @@ export function holds(term: string, f: Features): boolean {
 const all = (terms: unknown, f: Features) => list(terms as string | string[] | undefined).every((t) => holds(t, f));
 const metaOf = (x: { meta?: unknown }) => (x.meta ?? {}) as { features?: string | string[] };
 
-/** Feature names a chart and its options tag. */
+/** Feature names a chart and its options tag, and those without a part in the chart. */
 export function featuresOf(chart: Chart, options: FlowOptions): Set<string> {
   const out = new Set<string>();
   const add = (terms: unknown) => list(terms as string | string[] | undefined).forEach((t) => out.add(t.replace(/^!/, "").split(/[.=]/)[0]));
@@ -142,6 +156,7 @@ export function featuresOf(chart: Chart, options: FlowOptions): Set<string> {
     for (const raw of Object.values(s.on ?? {})) for (const t of list(raw)) if (typeof t !== "string") add(metaOf(t).features);
   }
   for (const x of [...Object.values(options.roles ?? {}), ...Object.values(options.commands ?? {}), ...(options.ticks ?? [])]) add((x as { features?: unknown }).features);
+  for (const k of UNTAGGED) out.add(k);
   return out;
 }
 
