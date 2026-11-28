@@ -37,8 +37,10 @@ bun run dev                       # wrangler dev; local secrets and FLOWEE_CONFI
 Before every commit: typecheck, `bun run test` and `bun run test:client` green, each exit status checked.
 Test runs may create `~/.wrangler`; remove it afterwards (it hides the machine's wrangler login).
 
-Deploy (not automated, no CI): `bun run deploy` (`scripts/deploy.ts`): refuses while `~/.wrangler` exists, validates
-`flowee.config.local.json` (git-ignored, the deployment's own; else `flowee.config.json`), runs `wrangler deploy`
+Deploy, started by hand only: `gh workflow run deploy.yml -f commit=<sha>` (environment `production`, secrets
+`FLOWEE_DEPLOY_CONFIG`, `CLOUDFLARE_API_TOKEN` with Workers Scripts: Edit, `CLOUDFLARE_ACCOUNT_ID`; checks in
+`scripts/deploy-check.ts`). Locally: `bun run deploy` (`scripts/deploy.ts`): refuses while `~/.wrangler` exists,
+validates `flowee.config.local.json` (git-ignored, the deployment's own; else `flowee.config.json`), runs `wrangler deploy`
 with `FLOWEE_MODE` from the document and the local document as the `FLOWEE_CONFIG` secret (on stdin), then calls
 `<publicUrl>/setup` so the new version sets the bot's profile and webhook. `wrangler deploy` (and `dev`) first runs
 `[build]`, `bun scripts/bundle.ts`, which builds `served/` (git-ignored), the `[assets]` directory, so the served
