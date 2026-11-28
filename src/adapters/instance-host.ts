@@ -165,6 +165,33 @@ export class InstanceHost implements InstanceApi {
         reg.import(doc);
         await self.push(id);
       },
+      async invite(id, by) {
+        const code = `i_${hex(crypto.getRandomValues(new Uint8Array(16)))}`;
+        self.setKv(`invite:${hex(await sha256(code))}`, JSON.stringify({ ws: id, by, ts: Date.now() }));
+        return code;
+      },
+      async redeem(code, user) {
+        const k = `invite:${hex(await sha256(code))}`;
+        const raw = self.kv(k);
+        self.store.exec("DELETE FROM kv WHERE k = ?", k);
+        const inv = raw ? (JSON.parse(raw) as { ws: string; by: string; ts: number }) : undefined;
+        const doc = inv && inv.ts > Date.now() - TTL ? reg.get(inv.ws) : undefined;
+        if (!inv || !doc) return undefined;
+        if (reg.owner(doc.id) !== user && !doc.managers?.includes(user)) await host.setManagers?.(doc.id, [...(doc.managers ?? []), user]);
+        // the inviting manager hears it with their next press
+        self.setKv(`joined:${inv.by}`, `🧑‍💼 ${self.kv(`name:${user}`) ?? user} manages ${doc.id} now`);
+        return doc.id;
+      },
+      async setManagers(id, managers) {
+        const doc = structuredClone(reg.get(id) as WorkspaceDoc);
+        if (managers.length) doc.managers = managers;
+        else delete doc.managers;
+        const errs = validate(doc);
+        if (errs.length) throw new Error(errs.join(" "));
+        reg.import(doc);
+        await self.push(id);
+      },
+      nameOf: (user) => self.kv(`name:${user}`),
       botUsername: cfg.bot.username,
       publicUrl: cfg.publicUrl,
       flow: (d) => (d ? self.flowInfo(d) : flow),
@@ -495,6 +522,8 @@ export class InstanceHost implements InstanceApi {
   private async onMain(tg: Chat, e: ChatEvent, person?: { digest: string; name: string }): Promise<Routed> {
     const { wizard, manager, host } = this.tools(tg, person);
     const dm = (user: string): ChatRef => ({ chat: user });
+    // the name the managers screen shows for a chat user id
+    if (e.kind === "message" && e.chatKind === "private" && e.name && this.kv(`name:${e.from}`) !== e.name) this.setKv(`name:${e.from}`, e.name);
     if (e.kind === "managed") {
       await wizard.input(e.from, dm(e.from), { kind: "managed", botId: e.bot.id, username: e.bot.username, name: e.bot.name });
       return {};
@@ -510,6 +539,11 @@ export class InstanceHost implements InstanceApi {
         if (e.data !== "m:rmfile") await wizard.living.adopt(e.from, at, e.message);
         if (e.data.startsWith("w:")) await wizard.input(e.from, at, { kind: "press", data: e.data, message: e.message });
         else toast = (await manager.press(e.from, at, e.data, e.message)) ?? undefined;
+        const joined = this.kv(`joined:${e.from}`);
+        if (joined) {
+          this.store.exec("DELETE FROM kv WHERE k = ?", `joined:${e.from}`);
+          toast ??= joined;
+        }
       } catch (err) {
         console.error("press failed", err);
         toast = `⚠️ ${err instanceof Error ? err.message : String(err)}`.slice(0, 190);
@@ -525,6 +559,12 @@ export class InstanceHost implements InstanceApi {
       return {};
     }
     const cmd = /^\/(\w+)(?:@\w+)?(?:\s|$)/.exec(e.text ?? "")?.[1];
+    // an invite link (t.me/<bot>?start=i_…) of the managers screen
+    const invite = /^\/start(?:@\w+)?\s+(i_\w+)\s*$/.exec(e.text ?? "")?.[1];
+    if (invite && !person) {
+      await manager.redeem(e.from, e.at, invite);
+      return {};
+    }
     if (cmd === "setup") {
       await wizard.start(e.from, e.at, true);
       return {};
@@ -801,6 +841,7 @@ export class InstanceHost implements InstanceApi {
     this.store.exec("DELETE FROM sessions WHERE ts < ?", Date.now() - 7 * 24 * 3600e3);
     this.store.exec("DELETE FROM updates WHERE ts < ?", Date.now() - 7 * 24 * 3600e3);
     this.store.exec("DELETE FROM pending WHERE ts <= ?", Date.now() - TTL);
+    this.store.exec("DELETE FROM kv WHERE k LIKE 'invite:%' AND json_extract(v, '$.ts') <= ?", Date.now() - TTL);
     return done;
   }
 }

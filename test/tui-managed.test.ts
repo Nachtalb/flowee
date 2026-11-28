@@ -109,6 +109,30 @@ describe("setup and management in the terminal", () => {
     expect(mia.screen()).toMatch(/Change|Last check|app/);
   });
 
+  it("People: a manager who did not set the workspace up adds and removes a manager", async () => {
+    const mia = new Scripted("tui-mia", "@instance", "x", fetcher);
+    await create(mia);
+    await mia.sync({ text: { text: "/workspaces" } });
+    await tap(mia, "Open");
+    await tap(mia, "👥 People");
+    await tap(mia, "➕ Manager");
+    const key = mia.c.files.find((f) => f.file?.name === "flowee-app-person-2.key")?.file?.data.trim() as string;
+    // person-2 manages app without having set it up
+    const pat = new Scripted(key, "@instance", "x", fetcher);
+    await pat.sync({ text: { text: "/workspaces" } });
+    await tap(pat, "Open");
+    expect(pat.screen()).not.toContain("Managers");
+    await tap(pat, "👥 People");
+    await tap(pat, "➕ Manager");
+    expect(pat.screen()).toContain("person-3 was added");
+    const people = async () => ((await (await fetcher(new Request("https://flow.test/admin/workspaces/app", { headers: { authorization: "Bearer admin-test" } }))).json()) as any).workspace.tui.people;
+    expect((await people()).map((p: { id: string; role: string }) => `${p.id}:${p.role}`)).toEqual(["mia:manager", "person-2:manager", "person-3:manager"]);
+    await pat.sync({ press: { data: "m:pplrm:app:person-3", message: pat.c.focus()?.id } });
+    await tap(pat, "➖ Remove");
+    expect(pat.screen()).toContain("person-3 was removed");
+    expect((await people()).map((p: { id: string }) => p.id)).toEqual(["mia", "person-2"]);
+  });
+
   it("the admin API adds and removes a person; the key is answered once", async () => {
     const mia = new Scripted("tui-mia", "@instance", "x", fetcher);
     await create(mia);

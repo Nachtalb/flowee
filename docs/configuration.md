@@ -143,7 +143,7 @@ valid, 1 a problem, 2 unreadable).
 | `sync.webhooks` | `auto`, `off`, `required` | `auto` | `auto`: Flowee registers the tracker's webhook itself and polls only while it is missing or unhealthy; `off`: polls as before; `required`: never polls, reports failing webhooks instead. |
 | `sync.reconcileMinutes` | integer 5-1440 | `30` | With healthy webhooks, a full listing this often catches missed deliveries. |
 | `sync.pollMinutes` | integer 1-60 | `1` | Without webhooks, a full listing this often (per repository). |
-| `managers` | array of user ids | the creator only | Managed mode: who manages the workspace besides the one who set it up: configuration, secrets, pause, delete, export. A manager's changes keep the creator as creator and do not add the manager to `owners`. |
+| `managers` | array of user ids | the creator only | Managed mode: who manages the workspace besides the one who set it up: configuration, secrets, pause, delete, export. A manager's changes keep the creator as creator and do not add the manager to `owners`. Also edited from the chat: 🧑‍💼 Managers under `/workspaces` (an invite link adds one, ➖ Remove takes one out). |
 | `profile` | object | | The bot's profile. |
 | `profile.photo` | `https://…` | | A PNG fetched and set as the bot's photo (once per change). |
 

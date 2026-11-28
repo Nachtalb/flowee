@@ -129,7 +129,14 @@ agent with its name, role, when it was last seen and the tickets it holds; ⏸ P
 key, ➖ Remove any (confirmed: it stops at once, the tickets it holds go back to their queues as for a lapsed lease,
 the others untouched)); 🗝 New project key (confirmed: the old key stops at once, the new one comes once as the key
 file; a workspace from before gets its first key here, its agents with their own secrets keep them); 🔑 New agent
-secret only where the document still names agents with their own secrets; 📤 export; own bot: ♻️ a new token (`replaceManagedBotToken`,
+secret only where the document still names agents with their own secrets; 🧑‍💼 Managers (Telegram; one row per
+manager by name, the creator's saying `set it up` without a remove button, ➖ Remove on every other one (confirmed;
+from then on that person gets the refusal above), and ➕ Add a manager: a one-time invite link
+`https://t.me/<bot>?start=<code>` (a link button and 📋 Copy), valid for 24 hours and one person, kept only as the
+code's SHA-256; whoever opens it and presses Start is added to `managers` and told so in one message, the inviting
+manager gets the toast `🧑‍💼 <name> manages <id> now` with their next press, and a used, expired or unknown code
+answers `This invite is used up or expired; ask a manager of the workspace for a new one.`); any manager may remove
+any other one and themselves, nobody the creator; 📤 export; own bot: ♻️ a new token (`replaceManagedBotToken`,
 webhook set again) and 🔐 access (`get/setManagedBotAccessSettings`: only me / everyone); ⏸ pause / ▶ resume
 (paused: the API answers `503 paused`, chat updates and the cron rest, tracker webhooks are acknowledged and
 ignored); ⚡ instant updates: the screen says `⚡ Instant updates: on`, or `off for <alias> (<reason>)` with **⚡ Turn

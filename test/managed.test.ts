@@ -1025,6 +1025,7 @@ describe("the management menu: one living message", () => {
         FACT("🤖 Bot", "this bot"),
         FACT("🔀 Way of working", "Single branch", CB("✏️ Change", "m:edit:app:flow")),
         FACT("💬 Tickets appear", "your private chat with this bot", CB("✏️ Change", "m:edit:app:bind")),
+        FACT("🧑‍💼 Managers", "U", CB("🧑‍💼 Managers", "m:mg:app")),
         FACT("🔑 GitHub token", "never shown", CB("✏️ Change", "m:edit:app:credential")),
         FACT("👥 Agents", "board, dev1, dev2, tester, owner", CB("👥 Agents", "m:ag:app")),
         FACT("🧩 Custom steps", "none", CB("✏️ Change", "m:edit:app:ext")),
@@ -1097,6 +1098,98 @@ describe("the management menu: one living message", () => {
     edited(id, ["<p>🗑 <b><code>app</code> is deleted</b></p>", "<p>The repositories and their issues are untouched.</p>", ROW(CB("📂 My workspaces", "m:list"))].join(""));
     expect((await api(fresh.dev1, "/v1/whoami")).status).toBe(401);
     expect((await admin("GET", "/admin/workspaces")).body.workspaces).toEqual([]);
+  });
+
+  it("managers: a manager invites another by a one-time link, sees the creator without a remove button, removes a manager", async () => {
+    await sharedSetup(100);
+    const as = (name: string) => ({ from: { id: 0, is_bot: false, first_name: name } });
+    const say = (from: number, text: string, name: string) => dm(from, text, { from: { ...as(name).from, id: from } });
+    const codeOf = (chat: number) => /start=(i_[0-9a-f]{32})/.exec(screen(chat))?.[1] as string;
+    const managers = async () => (await admin("GET", "/admin/workspaces/app")).body.workspace.managers;
+    // the creator invites Bea
+    await dm(100, "/workspaces");
+    await tap(100, "m:ws:app");
+    await tap(100, "m:mg:app");
+    expect(screen()).toBe(
+      [
+        "<p>🧑‍💼 <b>Who manages <code>app</code></b></p>",
+        TABLE(FACT("U", "set it up")),
+        TABLE(OPT("➕ Add a manager", "A link for one person, valid for 24 hours.", CB("➕ Add", "m:mgadd:app"))),
+        ROW(CB("« Back", "m:ws:app")),
+      ].join(""),
+    );
+    await tap(100, "m:mgadd:app");
+    const code = codeOf(100);
+    const link = `https://t.me/FloweeTestBot?start=${code}`;
+    expect(screen()).toBe(
+      [
+        "<p>🧑‍💼 <b>Add a manager</b> · <code>app</code></p>",
+        "<p>Send this link to the person: when they open it and press Start, they manage <code>app</code>. It works once, for 24 hours.</p>",
+        `<p><code>${link}</code></p>`,
+        ROW(URL_("🔗 Open the link", link), COPY("📋 Copy", link)),
+        ROW(CB("« Back", "m:mg:app")),
+      ].join(""),
+    );
+    await say(300, `/start ${code}`, "Bea");
+    expect(screen(300)).toBe(
+      [
+        "<p>🧑‍💼 <b>You manage <code>app</code> now</b></p>",
+        "<p>Its configuration, secrets, agents and managers are yours to change too; its tickets are still answered where its inbox is.</p>",
+        ROW(CB("📂 Open it", "m:ws:app")),
+      ].join(""),
+    );
+    expect(await managers()).toEqual(["300"]);
+    // the inviting manager hears it with the next press
+    await tap(100, "m:mg:app");
+    expect(tg.of("answerCallbackQuery").at(-1)?.text).toBe("🧑‍💼 Bea manages app now");
+    // Bea, not the creator: the creator's row has no remove button, hers has one; she invites Cid
+    await say(300, "/workspaces", "Bea");
+    expect(screen(300)).toContain('data="m:ws:app"');
+    await tap(300, "m:mg:app");
+    expect(screen(300)).toContain(TABLE(FACT("U", "set it up"), FACT("Bea", "manager", CB("➖ Remove", "m:mgrm:app:300"))));
+    await tap(300, "m:mgadd:app");
+    const second = codeOf(300);
+    await say(301, `/start ${second}`, "Cid");
+    expect(await managers()).toEqual(["300", "301"]);
+    await say(301, "/workspaces", "Cid");
+    expect(screen(301)).toContain('data="m:ws:app"');
+    // used, expired and unknown codes: one sentence, nothing changes
+    const REFUSED = ["<p>⚠️ <b>Invite not valid</b></p>", "<p>This invite is used up or expired; ask a manager of the workspace for a new one.</p>", ROW(CB("📂 My workspaces", "m:list"))].join("");
+    await say(302, `/start ${second}`, "Dee");
+    expect(screen(302)).toBe(REFUSED);
+    await tap(300, "m:mgadd:app");
+    const old = codeOf(300);
+    await runInDurableObject(env.INSTANCE.get(env.INSTANCE.idFromName("instance")), (o: Instance) =>
+      void o.host.store.exec("UPDATE kv SET v = json_set(v, '$.ts', ?) WHERE k LIKE 'invite:%'", Date.now() - 24 * 3600e3 - 1),
+    );
+    tg.calls = [];
+    await say(302, `/start ${old}`, "Dee");
+    expect(screen(302)).toBe(REFUSED);
+    await say(302, `/start i_${"0".repeat(32)}`, "Dee");
+    expect(screen(302)).toBe(REFUSED);
+    expect(await managers()).toEqual(["300", "301"]);
+    // someone who manages nothing pressing a managers button gets the refusal
+    for (const data of ["m:mg:app", "m:mgadd:app", "m:mgrm:app:301:yes"]) {
+      await tap(302, data);
+      expect(screen(302)).toContain("<p>Only the people who manage <code>app</code> can change it; ask the one who set it up.</p>");
+    }
+    // Bea removes Cid (confirmed); Cid is refused from then on
+    await tap(300, "m:mgrm:app:301");
+    expect(screen(300)).toBe(
+      ["<p>➖ <b>Remove Cid?</b> · <code>app</code></p>", "<p>They can no longer change <code>app</code>; its inbox and their answers stay.</p>", ROW(CB("➖ Remove", "m:mgrm:app:301:yes"), CB("« Back", "m:mg:app"))].join(""),
+    );
+    await tap(300, "m:mgrm:app:301:yes");
+    expect(tg.of("answerCallbackQuery").at(-1)?.text).toBe("➖ Manager removed");
+    expect(screen(300)).toContain("<p>➖ Cid no longer manages <code>app</code>.</p>");
+    expect(await managers()).toEqual(["300"]);
+    await tap(301, "m:pause:app");
+    expect(screen(301)).toContain("<p>Only the people who manage <code>app</code> can change it; ask the one who set it up.</p>");
+    // no button and no forged press removes the creator
+    await tap(300, "m:mgrm:app:100:yes");
+    expect(screen(300)).toContain("<p>⚠️ The one who set <code>app</code> up always manages it.</p>");
+    expect((await admin("GET", "/admin/workspaces/app")).body.owner).toBe("100");
+    await tap(100, "m:ws:app");
+    expect(screen(100)).toContain("<p>📂 <b><code>app</code></b> · ▶ running</p>");
   });
 
   it("the agents screen: who exists, its role, last seen, what it holds; pause and resume one, remove one and its ticket goes back to the queue", async () => {
@@ -1356,6 +1449,14 @@ describe("export and import", () => {
     expect(doc.workspace.owners).toEqual([{ chat: "100" }]);
     await dm(100, "/workspaces");
     expect(screen(100)).toContain('data="m:ws:app"');
+    // a manager, not the creator, imports the document with other managers: stored, the creator still manages it
+    await tap(300, "m:import");
+    await dm(300, JSON.stringify({ ...doc.workspace, managers: ["300", "302"] }));
+    await tap(300, "w:confirm");
+    const after = (await admin("GET", "/admin/workspaces/app")).body;
+    expect([after.workspace.managers, after.owner]).toEqual([["300", "302"], "100"]);
+    await tap(100, "m:ws:app");
+    expect(screen(100)).toContain("<p>📂 <b><code>app</code></b> · ⏸ paused</p>");
   });
 
   it("export -> edit -> import through the chat: only the missing secrets are asked", async () => {

@@ -3,7 +3,7 @@
 // to the workspaces the user owns.
 import type { WorkspaceDoc } from "../config/document";
 import type { SyncStatus } from "../core/events";
-import { btn, esc, facts, heading, option, options, question, row, text } from "../envoy/render";
+import { btn, copyBtn, esc, facts, linkBtn, heading, option, options, question, row, text } from "../envoy/render";
 import type { Block, Chat, ChatRef, View } from "../ports/chat";
 import type { BotAccess } from "../ports/bots";
 import type { AgentRow } from "../core/agents";
@@ -15,6 +15,14 @@ export interface ManageHost extends WizardHost {
   /** The terminal's people: a new one gets a key, handed over once; a removed one's key stops working. */
   addPerson?(id: string, role: "member" | "manager"): Promise<{ person: string; key: string }>;
   removePerson?(id: string, person: string): Promise<void>;
+  /** A one-time code that makes whoever redeems it a manager of the workspace (24 hours, one use). */
+  invite?(id: string, by: string): Promise<string>;
+  /** Redeems an invite code: the workspace the user manages now, or undefined for a used, expired or unknown code. */
+  redeem?(code: string, user: string): Promise<string | undefined>;
+  /** The workspace's `managers`, rewritten. */
+  setManagers?(id: string, managers: string[]): Promise<void>;
+  /** A chat user's name, as last seen (undefined: never seen). */
+  nameOf?(user: string): string | undefined;
   owned(user: string): WorkspaceDoc[];
   doc(id: string): WorkspaceDoc | undefined;
   owner(id: string): string | undefined;
@@ -166,6 +174,7 @@ export class Manager {
         ...(d.chat ? [["🤖 Bot", own ? `its own${d.chat?.username ? `, @${esc(d.chat.username)}` : ""}` : "this bot"]] : []),
         { cells: ["🔀 Way of working", wayOf(d.features)], buttons: [edit("flow")] },
         d.chat || !d.tui ? { cells: ["💬 Tickets appear", this.where(user, d)], buttons: [edit("bind")] } : ["💬 Tickets appear", this.where(user, d)],
+        ...(this.host.invite && !this.host.terminal ? [{ cells: ["🧑‍💼 Managers", this.team(d).map(([u]) => esc(this.nameOf(u))).join(", ")], buttons: [b("🧑‍💼 Managers", `mg:${d.id}`)] }] : []),
         ...(d.tui ? [{ cells: ["🖥 Terminal people", d.tui.people.map((p) => esc(p.name ?? p.id)).join(", ")], buttons: [b("👥 People", `ppl:${d.id}`)] }] : []),
         { cells: [`🔑 ${this.host.trackerName(d.tracker.type)} token`, "never shown"], buttons: [edit("credential")] },
         { cells: ["👥 Agents", agents.map((a) => esc(a.name)).join(", ") || "none yet: they create themselves with the project key"], buttons: [b("👥 Agents", `ag:${d.id}`)] },
@@ -215,6 +224,39 @@ export class Manager {
         : [text("None yet: an agent runs <code>flowee.py roles</code>, then <code>flowee.py agents add &lt;role&gt; &lt;name&gt;</code>.")]),
       row(back(d.id)),
     ]);
+  }
+
+  private nameOf(user: string) {
+    return this.host.nameOf?.(user) ?? user;
+  }
+
+  /** The creator first (true), then the document's managers. */
+  private team(d: WorkspaceDoc): [string, boolean][] {
+    const owner = this.host.owner(d.id);
+    return [...(owner ? [[owner, true] as [string, boolean]] : []), ...(d.managers ?? []).filter((m) => m !== owner).map((m) => [m, false] as [string, boolean])];
+  }
+
+  /** Who manages the workspace: the creator (never removable), the managers, and an invite link for one more. */
+  private managers(user: string, at: ChatRef, d: WorkspaceDoc, note?: string) {
+    return this.show(user, at, [
+      heading("🧑‍💼", `Who manages ${code(d.id)}`),
+      ...(note ? [text(note)] : []),
+      facts(this.team(d).map(([u, creator]) => ({ cells: [esc(this.nameOf(u)), creator ? "set it up" : "manager"], buttons: creator ? [] : [b("➖ Remove", `mgrm:${d.id}:${u}`)] }))),
+      options(option("➕ Add a manager", "A link for one person, valid for 24 hours.", b("➕ Add", `mgadd:${d.id}`))),
+      row(back(d.id)),
+    ]);
+  }
+
+  /** `/start <code>` of an invite link: the user manages the workspace now, or one sentence why not. */
+  async redeem(user: string, at: ChatRef, invite: string) {
+    const id = await this.host.redeem?.(invite, user);
+    if (!id) return this.show(user, at, [heading("⚠️", "Invite not valid"), text("This invite is used up or expired; ask a manager of the workspace for a new one."), mine()], true);
+    return this.show(
+      user,
+      at,
+      [heading("🧑‍💼", `You manage ${code(id)} now`), text("Its configuration, secrets, agents and managers are yours to change too; its tickets are still answered where its inbox is."), row(b("📂 Open it", `ws:${id}`))],
+      true,
+    );
   }
 
   /** Who can use the workspace in the terminal: each person a row with its own button, adding one makes a key. */
@@ -304,6 +346,34 @@ export class Manager {
           ]));
         await this.people(user, at, d);
         return;
+      }
+      case "mg":
+        await this.managers(user, at, d);
+        return;
+      case "mgadd": {
+        if (!this.host.invite || !this.host.botUsername) return;
+        const link = `https://t.me/${this.host.botUsername}?start=${await this.host.invite(id, user)}`;
+        await this.show(user, at, [
+          heading("🧑‍💼", "Add a manager", code(id)),
+          text(`Send this link to the person: when they open it and press Start, they manage ${code(id)}. It works once, for 24 hours.`),
+          text(code(link)),
+          row(linkBtn("🔗 Open the link", link), copyBtn("📋 Copy", link)),
+          row(b("« Back", `mg:${id}`)),
+        ]);
+        return;
+      }
+      case "mgrm": {
+        if (v === this.host.owner(id)) return void (await this.managers(user, at, d, `⚠️ The one who set ${code(id)} up always manages it.`));
+        if (!v || !d.managers?.includes(v)) return void (await this.managers(user, at, d, `⚠️ ${esc(v ?? "")} does not manage ${code(id)}.`));
+        if (w !== "yes")
+          return void (await this.show(user, at, [
+            heading("➖", `Remove ${esc(this.nameOf(v))}?`, code(id)),
+            text(`They can no longer change ${code(id)}; its inbox and their answers stay.`),
+            row(b("➖ Remove", `mgrm:${id}:${v}:yes`), b("« Back", `mg:${id}`)),
+          ]));
+        await this.host.setManagers?.(id, d.managers.filter((m) => m !== v));
+        await this.managers(user, at, this.host.doc(id) ?? d, `➖ ${esc(this.nameOf(v))} no longer manages ${code(id)}.`);
+        return "➖ Manager removed";
       }
       case "edit": {
         const draft = this.host.draftOf(d);

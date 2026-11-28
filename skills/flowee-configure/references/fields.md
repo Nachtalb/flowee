@@ -83,7 +83,7 @@ is missing here. A **secret name** matches `^[A-Z][A-Z0-9_]*$` and names a Worke
 | `sync.webhooks` | `auto`, `off`, `required` | `auto` | `auto`: register the webhook through the tracker token and poll while it is missing or unhealthy; `off`: always poll; `required`: never poll. |
 | `sync.reconcileMinutes` | integer 5-1440 | `30` | Full listing this often while webhooks are healthy (catches missed deliveries). |
 | `sync.pollMinutes` | integer 1-60 | `1` | Full listing this often without webhooks. |
-| `managers` | array of user ids | the creator only | Managed mode: who manages the workspace besides the one who set it up: configuration, secrets, pause, delete, export. A manager's changes keep the creator as creator and do not add the manager to `owners`. |
+| `managers` | array of user ids | the creator only | Managed mode: who manages the workspace besides the one who set it up: configuration, secrets, pause, delete, export. A manager's changes keep the creator as creator and do not add the manager to `owners`. Also edited from the chat: 🧑‍💼 Managers under `/workspaces` (an invite link adds one, ➖ Remove takes one out). |
 | `profile` | object | | The bot's profile. |
 | `profile.photo` | `https://…` | | A PNG fetched and set as the bot's photo (once per change). |
 

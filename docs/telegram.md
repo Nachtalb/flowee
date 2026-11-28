@@ -94,6 +94,10 @@ every `/setup` where it changed. Updates are routed by the path (which bot) and 
   told in one sentence who answered (docs/envoy.md, "Teams"). In a private chat the owner's signature stays.
 - **Managing is not the team's**: configuration, secrets, pause, delete and export stay with the one who set the
   workspace up and the `managers` the document names (docs/managed.md).
+- **A new manager by an invite link**: 🧑‍💼 Managers → ➕ Add a manager makes `https://t.me/<bot>?start=<code>` (24
+  hours, one person). Opening it starts the private chat with the instance's bot, and Start sends `/start <code>`,
+  which adds the sender to `managers`. A link rather than a user picker: the one reply keyboard is 🤖 Create the bot
+  (docs/chat-style.md), and a forwarded message hides its sender's id when their privacy setting says so.
 - **Privacy mode stays on** (`can_read_all_group_messages: false`): with it the bot receives in a group exactly what
   a team needs, the commands addressed to it, replies to its own messages (a card, the bar, a filing note; a file
   sent as a reply too) and the button presses; nothing a team requires needs the rest of the group's talk, and the
