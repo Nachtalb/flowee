@@ -82,6 +82,7 @@ Selectors return false (try the next transition); checks refuse with the error s
 | `notClaimedBy` | check | `roles` or `except` | no instance of these roles holds the claim (`except`: of any role but these, so an extension's roles count too) | 409 `claimed` `#12 is claimed by dev1.` |
 | `hasAcceptance` | check | `heading` (`Acceptance`) | the body has a `## <heading>` section | 400 `bad_request` `#12 has no ## Acceptance section; add one with spec first.` |
 | `commitsOnMain` | check | | a commit on the main branch for the ticket that no earlier handoff listed (kept for `recordHanded`) | 422 `no_commits` `No new commit on main ends with (#12); push first.` |
+| `handedOff` | check | | a developer handed the ticket off before (`recordHanded` stored a commit) | 422 `no_commits` `#12 was never handed off; there is nothing to test, use rework.` |
 | `gatesMatchBuild` | check | | `gates.sha == build` and `gates.ok` | 422 `gates_mismatch` `The gates ran on 1a2b3c4, not on the build 5d6e7f8.` / `The gates failed on 5d6e7f8; pass needs them green.` |
 | `buildOnMain` | check | | `build` is on the main branch | 422 `not_in_build` `Build 1a2b3c4 is not on main; push it and test again.` |
 | `buildContainsCommits` | check | | `build` contains every commit of the ticket | 422 `not_in_build` `Build 1a2b3c4 lacks 9f8e7d6 (#12); pull and test again.` |

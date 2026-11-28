@@ -31,6 +31,7 @@ tickets come first (each holds up an agent; oldest hand-over first), then new ti
 | Passed, but nothing in it needs the owner's eyes (internal tooling, a fix only visible as "works now"). | `approve N` with the reason |
 | A question the docs, the ticket or an earlier decision answer. | `sendback N < answer.md` (answer + source) |
 | An engineering blocker (red main, a bug elsewhere, missing backend). | `file` a new ticket, then `sendback` or `rework` |
+| Handed-off work failed for a reason outside the ticket (red gates from another ticket, a broken test machine): nothing in it needs changing. | `retest N < why.md` → `ready for testing` (from `needs triage`, `back to development`, `board review`, `human review`) |
 | A real product decision, or something only the owner can judge or test. | `escalate N < card.md` (`Kind: question` or `decision`: ONE question, the options, a recommendation) |
 | (`samples`) The sampler could not get a sample (`origin` kind `unobtainable`). Try a source it missed, or the owner's standing rules. | `sendback N` with the lead; `drop N` with the reason; or `escalate N` with a complete `Kind: sample` card |
 

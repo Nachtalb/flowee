@@ -162,6 +162,14 @@
         "comment": "required"
       }
     },
+    "retest": {
+      "roles": [
+        "board"
+      ],
+      "input": {
+        "comment": "required"
+      }
+    },
     "escalate": {
       "roles": [
         "board"

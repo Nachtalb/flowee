@@ -50,6 +50,7 @@ come on stdin. Output is the API's JSON without `ok`. Which commands exist depen
 | `spec N [--title T]` | rewrite the body (stdin) |
 | `sendback N` | answer an agent's question; back where it came from |
 | `rework N` | the owner or a check found problems → `back to development` |
+| `retest N` | handed-off work failed for a reason outside the ticket (red gates from another ticket, a broken test machine) → `ready for testing`; the comment says why nothing needs changing |
 | `escalate N` | put it in front of the owner, with an owner card in the comment |
 | `approve N` / `drop N` | close completed / not planned |
 | `postpone N` / `resume N` | park on the owner's word / bring back |

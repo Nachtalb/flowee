@@ -126,6 +126,32 @@
             "releaseClaim"
           ]
         },
+        "retest": {
+          "target": "ready for testing",
+          "guard": {
+            "type": "all",
+            "params": {
+              "guards": [
+                {
+                  "type": "notClaimedBy",
+                  "params": {
+                    "roles": [
+                      "developer",
+                      "tester"
+                    ]
+                  }
+                },
+                "handedOff"
+              ]
+            }
+          },
+          "actions": [
+            "setStatus",
+            "comment",
+            "setLabel",
+            "releaseClaim"
+          ]
+        },
         "escalate": [
           {
             "target": "awaiting release",
@@ -495,6 +521,32 @@
             "comment"
           ]
         },
+        "retest": {
+          "target": "ready for testing",
+          "guard": {
+            "type": "all",
+            "params": {
+              "guards": [
+                {
+                  "type": "notClaimedBy",
+                  "params": {
+                    "roles": [
+                      "developer",
+                      "tester"
+                    ]
+                  }
+                },
+                "handedOff"
+              ]
+            }
+          },
+          "actions": [
+            "setStatus",
+            "comment",
+            "setLabel",
+            "releaseClaim"
+          ]
+        },
         "escalate": [
           {
             "target": "awaiting release",
@@ -749,6 +801,32 @@
             "params": {
               "roles": [
                 "tester"
+              ]
+            }
+          },
+          "actions": [
+            "setStatus",
+            "comment",
+            "setLabel",
+            "releaseClaim"
+          ]
+        },
+        "retest": {
+          "target": "ready for testing",
+          "guard": {
+            "type": "all",
+            "params": {
+              "guards": [
+                {
+                  "type": "notClaimedBy",
+                  "params": {
+                    "roles": [
+                      "developer",
+                      "tester"
+                    ]
+                  }
+                },
+                "handedOff"
               ]
             }
           },
@@ -1054,6 +1132,33 @@
             "params": {
               "roles": [
                 "tester"
+              ]
+            }
+          },
+          "actions": [
+            "setStatus",
+            "comment",
+            "setLabel",
+            "releaseClaim",
+            "dropInboxCard"
+          ]
+        },
+        "retest": {
+          "target": "ready for testing",
+          "guard": {
+            "type": "all",
+            "params": {
+              "guards": [
+                {
+                  "type": "notClaimedBy",
+                  "params": {
+                    "roles": [
+                      "developer",
+                      "tester"
+                    ]
+                  }
+                },
+                "handedOff"
               ]
             }
           },

@@ -72,6 +72,14 @@ export const GUARDS: Record<string, Guard> = {
       return true;
     },
   },
+  handedOff: {
+    kind: "check",
+    run(c) {
+      if (!c.f.db.rows("SELECT 1 FROM handed WHERE n = ? LIMIT 1", c.t.n).length)
+        throw new Fail(422, "no_commits", `${c.f.label(c.t.n)} was never handed off; there is nothing to test, use rework.`);
+      return true;
+    },
+  },
   gatesMatchBuild: {
     kind: "check",
     run(c) {

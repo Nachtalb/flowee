@@ -7,7 +7,7 @@ Remote commands (comments and bodies come on stdin):
   developer  handoff N
   tester     pass N [--owner-check] | fail N           (build = HEAD, gates from `flowee.py gates`)
   dev/tester stuck N
-  board      triage N | spec N [--title T] | sendback N | rework N | escalate N
+  board      triage N | spec N [--title T] | sendback N | rework N | retest N | escalate N
              approve N | drop N | postpone N | resume N
   owner      answer N
   sampler    found N PATH… | unobtainable N                 (feature samples)
@@ -599,7 +599,7 @@ def main(argv):
         out = api("POST", f"/v1/{c}", body)
     elif c == "merge":
         out = api("POST", "/v1/merge", {"n": num()})
-    elif c in ("release", "handoff", "stuck", "sendback", "rework", "escalate", "approve", "drop",
+    elif c in ("release", "handoff", "stuck", "sendback", "rework", "retest", "escalate", "approve", "drop",
                "postpone", "resume", "unobtainable", "needsamples", "checked"):
         out = api("POST", f"/v1/{c}", {"n": num(), "comment": stdin_text()})
     else:

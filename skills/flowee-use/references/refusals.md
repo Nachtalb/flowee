@@ -14,7 +14,7 @@ local refusal (the client itself) has no code.
 | `not_claimed` / `claimed` | `#12 is not claimed by dev2.` / `#12 is claimed by dev1.` | someone else holds it; do not touch it |
 | `two_states` | `#12 has two state labels (ready, testing); fix it by hand.` | `stuck` is impossible; tell the board in your run's final line |
 | `comment_required` | `This step needs a comment.` | give the comment on stdin |
-| `no_commits` | `No new commit on main ends with (#12); push first.` | commit with the suffix and `push`, then hand off |
+| `no_commits` | `No new commit on main ends with (#12); push first.` / `#12 was never handed off; there is nothing to test, use rework.` | commit with the suffix and `push`, then hand off; board: `rework` instead of `retest` |
 | `not_in_build` | `Build 1a2b3c4 lacks 9f8e7d6 (#12); pull and test again.` | update the clone (or `branch N`), run the gates, test again |
 | `gates_mismatch` | `The gates ran on 1a2b3c4, not on the build 5d6e7f8.` | run `gates` on the build you pass |
 | `bad_card` | `The card has no Check: lines (needed for Kind: test).` | complete the owner card (heading, `Kind:`, the fields its kind needs) |

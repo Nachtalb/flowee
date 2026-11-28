@@ -167,6 +167,7 @@ class Remote(unittest.TestCase):
         call("fail", "3", stdin="seen x")
         call("answer", "3", stdin="blue")
         call("escalate", "3", stdin="card")
+        call("retest", "3", stdin="red gates came from #4")
         call("show", "3")
         call("show", "lib#3")
         call("file", "B", "--repo", "lib", stdin="b")
@@ -177,6 +178,7 @@ class Remote(unittest.TestCase):
             ("POST", "/w/acme/v1/fail", {"n": 3, "comment": "seen x", "build": "b" * 40}),
             ("POST", "/w/acme/v1/answer", {"n": 3, "text": "blue"}),
             ("POST", "/w/acme/v1/escalate", {"n": 3, "comment": "card"}),
+            ("POST", "/w/acme/v1/retest", {"n": 3, "comment": "red gates came from #4"}),
             ("GET", "/w/acme/v1/show?n=3", None),
             ("GET", "/w/acme/v1/show?n=lib%233", None),
             ("POST", "/w/acme/v1/file", {"title": "B", "body": "b", "repo": "lib"}),

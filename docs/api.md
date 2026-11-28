@@ -89,7 +89,7 @@ hand out and keep.
 | `POST /v1/stuck` | `{n, comment}` | `state` |
 | `POST /v1/triage` | `{n, comment}` | `state` |
 | `POST /v1/spec` | `{n, body, title?, comment?}` | `state` |
-| `POST /v1/sendback`, `rework`, `drop` | `{n, comment}` | `state` |
+| `POST /v1/sendback`, `rework`, `retest`, `drop` | `{n, comment}` | `state` |
 | `POST /v1/escalate` | `{n, comment}` (with the owner card) | `state`, `telegram: "sent" \| "queued"` |
 | `POST /v1/approve`, `postpone`, `resume` | `{n, comment?}` | `state` |
 | `POST /v1/answer` | `{n, text}` | `state` |
@@ -130,6 +130,7 @@ hand out and keep.
 | `spec` | board | `needs triage`, `ready`, `back to development`, `board review` | (unchanged) | optional | no developer/tester claim |
 | `sendback` | board | `board review` | origin `in development` → `back to development`, `testing` → `ready for testing` | required | origin not `passed` |
 | `rework` | board | `board review`, `human review`, `ready for testing`, `needs triage (answered)` | `back to development` | required | no tester claim |
+| `retest` | board | `needs triage`, `back to development`, `board review`, `human review` | `ready for testing` | required: why nothing needs changing | no developer/tester claim; handed off before (else `no_commits`); drops the inbox card |
 | `escalate` | board | `needs triage`, `ready`, `back to development`, `board review` | `human review` | the card | card valid; the chat card goes out in the same request |
 | `approve` | board | `board review`, `human review`, `needs triage (answered)` | closed `completed` | optional | |
 | `drop` | board | `needs triage`, `ready`, `back to development`, `board review`, `human review`, `postponed` | closed `not planned` | required | no developer/tester claim |

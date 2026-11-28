@@ -225,7 +225,7 @@ cmd = ["bun", "run", "test"]
 | the project key | `roles` (the agent types the flow offers), `agents`, `agents add ROLE [NAME]` (idempotent), `agents rename OLD NEW`, `agents pause\|resume\|remove NAME` |
 | developer | `gates`, `commit N MSG`, `push`, `handoff N`, `stuck N`; with pull requests `branch N`, `pr N`, `checks N`, `merge N` |
 | tester | `gates`, `pass N [--owner-check]`, `fail N`, `stuck N` |
-| board | `triage N`, `spec N`, `sendback N`, `rework N`, `escalate N`, `approve N`, `drop N`, `postpone N`, `resume N`; `needsamples N`, `checked N` |
+| board | `triage N`, `spec N`, `sendback N`, `rework N`, `retest N`, `escalate N`, `approve N`, `drop N`, `postpone N`, `resume N`; `needsamples N`, `checked N` |
 | sampler | `found N PATH…`, `unobtainable N` |
 | owner | `answer N` (usually through the chat) |
 

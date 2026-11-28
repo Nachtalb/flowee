@@ -41,6 +41,7 @@ describe("auth", () => {
     spec: ["board"],
     sendback: ["board"],
     rework: ["board"],
+    retest: ["board"],
     escalate: ["board"],
     approve: ["board"],
     drop: ["board"],
@@ -370,6 +371,41 @@ describe("board commands", () => {
     gh.add({ number: 2, state_label: "ready for testing" });
     await claim(2, "tester", "tester");
     expect((await call("board", "rework", { n: 2, comment: "x" })).body.error).toBe("claimed");
+  });
+  it("retest: handed-off work back to ready for testing from four states, a comment required", async () => {
+    const handed = (n: number) => inFlow((f) => f.sql.exec("INSERT INTO handed VALUES (?, 'abc1234')", n));
+    for (const [n, from] of [[1, "needs triage"], [2, "back to development"], [3, "board review"], [4, "human review"]] as const) {
+      gh.add({ number: n, state_label: from });
+      await handed(n);
+      expect((await call("board", "retest", { n })).body.error, from).toBe("comment_required");
+      expect((await call("board", "retest", { n, comment: "Red gates came from another ticket." })).body.state, from).toBe("ready for testing");
+      expect(gh.label(n), from).toEqual(["ready for testing"]);
+      expect(gh.last(n), from).toBe("Board: Red gates came from another ticket.");
+    }
+    gh.add({ number: 5, state_label: "ready" });
+    await handed(5);
+    expect((await call("board", "retest", { n: 5, comment: "x" })).body.error).toBe("wrong_state");
+  });
+  it("retest: refused without a hand-over and while a developer or tester holds the ticket", async () => {
+    gh.add({ number: 1, state_label: "board review" });
+    expect((await call("board", "retest", { n: 1, comment: "x" })).body).toEqual({
+      ok: false,
+      error: "no_commits",
+      message: "#1 was never handed off; there is nothing to test, use rework.",
+    });
+    await inFlow((f) => f.sql.exec("INSERT INTO handed VALUES (1, 'abc1234')"));
+    for (const [who, role] of [["dev1", "developer"], ["tester", "tester"]] as const) {
+      await claim(1, who, role);
+      expect((await call("board", "retest", { n: 1, comment: "x" })).body.error, who).toBe("claimed");
+    }
+  });
+  it("retest from human review drops the inbox card", async () => {
+    gh.add({ number: 1, state_label: "board review" });
+    await inFlow((f) => f.sql.exec("INSERT INTO handed VALUES (1, 'abc1234')"));
+    await call("board", "escalate", { n: 1, comment: CARD_Q });
+    expect((await call("board", "queue")).body.inbox).toEqual([1]);
+    expect((await call("board", "retest", { n: 1, comment: "The test machine was down." })).body.state).toBe("ready for testing");
+    expect((await call("board", "queue")).body.inbox).toEqual([]);
   });
   it("an answer older than the ticket's entry into needs triage does not count", async () => {
     gh.add({ number: 1, state_label: "postponed" });
