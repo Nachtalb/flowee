@@ -198,13 +198,13 @@ const WHERE_GROUP = (bot: string, id: string, step = "Step 6 of 8") =>
     NAV,
   ].join("");
 const TOKEN_URL = (id: string, repo: string) =>
-  `https://github.com/settings/personal-access-tokens/new?name=Flowee+${id}&description=Flowee%3A+${repo.replace("/", "%2F")}&target_name=${repo.split("/")[0]}&expires_in=366&issues=write&contents=read&repository_hooks=write`;
+  `https://github.com/settings/personal-access-tokens/new?name=Flowee+${id}&description=Flowee%3A+${repo.replace("/", "%2F")}&target_name=${repo.split("/")[0]}&expires_in=365&issues=write&contents=read&repository_hooks=write`;
 const CREDENTIAL = (id: string, repo: string, extra = "", step = "Step 6 of 7", lead = "") =>
   [
     `<p>🆕 <b>New workspace</b> · ${step}</p>`,
     lead,
     `<p><b>Send me a GitHub token for <code>${repo}</code></b></p>`,
-    "<p>Tap <b>🔑 Create a token</b>: GitHub opens the form with the name, the owner, the permissions and an expiry of 366 days filled in. Create the token and paste it here.</p>",
+    "<p>Tap <b>🔑 Create a token</b>: GitHub opens the form with the name, the owner, the permissions and an expiry of 365 days filled in. Create the token and paste it here.</p>",
     TABLE(FACT(`👉 GitHub cannot preselect the repository from a link: under Repository access choose Only select repositories and pick <code>${repo}</code>.`)),
     "<p>🔒 I delete your message right away and keep the token encrypted; it is never shown again.</p>",
     "<p><b>Permissions it needs</b></p>",
@@ -575,7 +575,7 @@ describe("the setup wizard: one living message", () => {
       ),
     );
     expect(screen()).toContain(
-      URL_("🔑 Create a token", "https://github.com/settings/personal-access-tokens/new?name=Flowee+app&description=Flowee%3A+acme%2Fapp&target_name=acme&expires_in=366&issues=write&contents=write&pull_requests=write&checks=read&statuses=read&repository_hooks=write"),
+      URL_("🔑 Create a token", "https://github.com/settings/personal-access-tokens/new?name=Flowee+app&description=Flowee%3A+acme%2Fapp&target_name=acme&expires_in=365&issues=write&contents=write&pull_requests=write&checks=read&statuses=read&repository_hooks=write"),
     );
     await dm(100, TOKEN);
     expect(screen()).toContain(FACT("🔀 Way of working", "Feature branches, Releases"));

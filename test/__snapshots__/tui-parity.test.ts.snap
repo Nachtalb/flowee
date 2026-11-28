@@ -930,7 +930,7 @@ exports[`every view in the terminal > 80x24: no overflow, no cut button, every b
 ┃ 🆕 New workspace · Step 4 of 5                                               ▐
 ┃ Send me a GitHub token for acme/app                                          ┃
 ┃ Tap 🔑 Create a token: GitHub opens the form with the name, the owner, the   ┃
-┃ permissions and an expiry of 366 days filled in. Create the token and paste  ┃
+┃ permissions and an expiry of 365 days filled in. Create the token and paste  ┃
 ┃ it here.                                                                     ┃
 ┃                                                                              ┃
 ┃ 👉 GitHub cannot preselect the repository from a link: under Repository      ┃
@@ -1065,7 +1065,7 @@ exports[`every view in the terminal > 80x24: no overflow, no cut button, every b
 ┃ 🆕 New workspace · Step 4 of 5                                               ▐
 ┃ Send me a GitHub token for acme/widget                                       ┃
 ┃ Tap 🔑 Create a token: GitHub opens the form with the name, the owner, the   ┃
-┃ permissions and an expiry of 366 days filled in. Create the token and paste  ┃
+┃ permissions and an expiry of 365 days filled in. Create the token and paste  ┃
 ┃ it here.                                                                     ┃
 ┃                                                                              ┃
 ┃ 👉 GitHub cannot preselect the repository from a link: under Repository      ┃
@@ -2791,7 +2791,7 @@ exports[`every view in the terminal > 140x40: no overflow, no cut button, every 
 │ Loading…                                       │┃ 🆕 New workspace · Step 4 of 5                                                         ┃
 │                                                │┃ Send me a GitHub token for acme/app                                                    ┃
 │                                                │┃ Tap 🔑 Create a token: GitHub opens the form with the name, the owner, the permissions ┃
-│                                                │┃ and an expiry of 366 days filled in. Create the token and paste it here.               ┃
+│                                                │┃ and an expiry of 365 days filled in. Create the token and paste it here.               ┃
 │                                                │┃                                                                                        ┃
 │                                                │┃ 👉 GitHub cannot preselect the repository from a link: under Repository access choose  ┃
 │                                                │┃ Only select repositories and pick acme/app.                                            ┃
@@ -3006,7 +3006,7 @@ exports[`every view in the terminal > 140x40: no overflow, no cut button, every 
 │ Loading…                                       │┃ 🆕 New workspace · Step 4 of 5                                                         ┃
 │                                                │┃ Send me a GitHub token for acme/widget                                                 ┃
 │                                                │┃ Tap 🔑 Create a token: GitHub opens the form with the name, the owner, the permissions ┃
-│                                                │┃ and an expiry of 366 days filled in. Create the token and paste it here.               ┃
+│                                                │┃ and an expiry of 365 days filled in. Create the token and paste it here.               ┃
 │                                                │┃                                                                                        ┃
 │                                                │┃ 👉 GitHub cannot preselect the repository from a link: under Repository access choose  ┃
 │                                                │┃ Only select repositories and pick acme/widget.                                         ┃

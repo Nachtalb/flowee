@@ -30,7 +30,7 @@ is missing here. A **secret name** matches `^[A-Z][A-Z0-9_]*$` and names a Worke
 | `tracker.project` | `{owner, number}` | | A user's GitHub Projects (v2) board whose Status follows the state (needs a classic token). |
 | `tracker.project.owner` | string | required | The user login owning the project. |
 | `tracker.project.number` | integer ≥ 1 | required | The project number. |
-| `tracker.tokenDays` | integer 1 to 366, or `"none"` | `366` (else `instance.tokenDays`) | The lifetime the wizard's token link asks for: GitHub's `expires_in` (1 to 366 days, or `none` for no expiry; an organisation's lifetime policy may still cap it); GitLab's form takes no expiry in the link, so the screen asks for a date that many days ahead (GitLab caps it at 365). |
+| `tracker.tokenDays` | integer 1 to 365, or `"none"` | `365` (else `instance.tokenDays`) | The lifetime the wizard's token link asks for: GitHub's `expires_in` (1 to 365 days, or `none` for no expiry; an organisation's lifetime policy may still cap it); GitLab's form takes no expiry in the link, so the screen asks for a date that many days ahead (GitLab caps it at 365). |
 | `tracker.notPlannedLabel` | string | `not planned` | GitLab stores no close reason: a ticket the flow closes as not planned (`drop`) gets this label, taken off again when it reopens. GitHub uses its own `not_planned` reason. |
 | `agents` | object | | The project key and how agents sign in (docs/api.md, "Agents"); new workspaces use it instead of `roles`. |
 | `agents.key` | secret name | required | Holds the SHA-256 hex of the project key: it lists the roles (`GET /v1/roles`) and creates, changes and removes agents (`/v1/agents`). |
@@ -147,7 +147,7 @@ required in the managed mode (`FLOWEE_MODE = "managed"`) and ignored in the stan
 | `instance.tui.people[].role` | `member`, `manager` | `member` | `manager` may set up workspaces (as `creators` on Telegram); `member` only manages workspaces that name them as a manager. |
 | `instance.tui.people[].key` | SHA-256 hex | required | The digest of the person's key (`flowee-tui --new-key`). |
 | `instance.trackerApi` | URL | `https://api.github.com` | The tracker API of workspaces made in the wizard. |
-| `instance.tokenDays` | integer 1 to 366, or `"none"` | `366` | The token lifetime the wizard asks for when a workspace's `tracker.tokenDays` names none. |
+| `instance.tokenDays` | integer 1 to 365, or `"none"` | `365` | The token lifetime the wizard asks for when a workspace's `tracker.tokenDays` names none. |
 
 Instance vars (in `wrangler.toml` or as secrets): `FLOWEE_MODE` (`standalone` default, `managed`), `FLOWEE_CONFIG`
 (the instance document as JSON; wins over the committed `flowee.config.json`), `FLOWEE_KEY` (managed, required:

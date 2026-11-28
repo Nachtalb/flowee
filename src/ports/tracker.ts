@@ -22,8 +22,8 @@ export interface TokenGuide {
   alt?: { label: string; url: string; why: string };
 }
 
-/** Days a new token lives by default: the longest GitHub's form accepts (`expires_in`, 1 to 366 or none). */
-export const TOKEN_DAYS = 366;
+/** Days a new token lives by default: the longest GitHub's form accepts (`expires_in`, 1 to 365 or none). */
+export const TOKEN_DAYS = 365;
 
 /** How to get a token for these repositories with the switched-on features; `days`: its lifetime (`none`: no expiry). */
 export type TokenHelp = (repos: string[], name: string, features: string[], days?: number | "none") => TokenGuide;

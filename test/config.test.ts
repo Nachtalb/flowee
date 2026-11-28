@@ -100,6 +100,13 @@ describe("the schema", () => {
     );
   });
 
+  it("takes a token lifetime GitHub accepts: 1 to 365 days or none", () => {
+    const d = (tokenDays: unknown) => validate({ ...FULL, tracker: { ...FULL.tracker, tokenDays } });
+    expect(d(365)).toEqual([]);
+    expect(d("none")).toEqual([]);
+    expect(d(366)).toEqual(["$.tracker.tokenDays: must be at most 365."]);
+  });
+
   it("checks what the schema cannot: roles of the flow, unique instances, combinations", () => {
     const bad = JSON.parse(JSON.stringify(FULL));
     bad.roles.push({ instance: "board", role: "qa", secret: "T_X" });

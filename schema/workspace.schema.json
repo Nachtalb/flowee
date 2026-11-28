@@ -532,18 +532,18 @@
           "default": "not planned"
         },
         "tokenDays": {
-          "description": "Days a new tracker token lives: the token link asks for this lifetime (GitHub: 1 to 366, or none; GitLab caps it at 365).",
+          "description": "Days a new tracker token lives: the token link asks for this lifetime (GitHub: 1 to 365, or none; GitLab caps it at 365).",
           "oneOf": [
             {
               "type": "integer",
               "minimum": 1,
-              "maximum": 366
+              "maximum": 365
             },
             {
               "const": "none"
             }
           ],
-          "default": 366
+          "default": 365
         }
       }
     },
