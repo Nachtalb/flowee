@@ -182,6 +182,30 @@ export class InstanceHost implements InstanceApi {
         self.setKv(`joined:${inv.by}`, `🧑‍💼 ${self.kv(`name:${user}`) ?? user} manages ${doc.id} now`);
         return doc.id;
       },
+      async claim(code, user, username) {
+        const k = hex(await sha256(code));
+        const p = self.store.rows<{ doc: string; expect: string | null; ts: number }>("SELECT doc, expect, ts FROM pending WHERE code = ?", k)[0];
+        if (!p || p.ts <= Date.now() - TTL) return "This link is no longer valid; ask for a new one.";
+        const want = p.expect;
+        // `expect` is a user id, or an @username; the first allowed tap pins it to that user's id
+        if (want && want !== user && !(want.startsWith("@") && want.slice(1).toLowerCase() === username?.toLowerCase())) return "This link was made for someone else; ask whoever sent it for one of your own.";
+        const why = host.refusal(user);
+        if (why) return why;
+        const doc = JSON.parse(p.doc) as WorkspaceDoc;
+        // the user's own unfinished setup of the same id gives way to this one (over() replaces the session)
+        if (reg.get(doc.id) || host.load(user)?.draft.id !== doc.id) doc.id = host.freeId(doc.id);
+        const errs = host.validate(doc);
+        if (errs.length) return errs[0];
+        doc.owners = [{ ...(doc.owners[0] ?? {}), chat: user }];
+        if (want !== user) self.store.exec("UPDATE pending SET expect = ? WHERE code = ?", user, k);
+        const d = host.draftOf(doc);
+        d.pending = k;
+        // where the cards go is the person's to say, never the agent's
+        delete d.bind;
+        delete d.inGroup;
+        delete d.noChat;
+        return d;
+      },
       async setManagers(id, managers) {
         const doc = structuredClone(reg.get(id) as WorkspaceDoc);
         if (managers.length) doc.managers = managers;
@@ -269,7 +293,10 @@ export class InstanceHost implements InstanceApi {
         const before = d.replaces ? reg.get(d.replaces) : undefined;
         const errs = validate(doc);
         if (errs.length) throw new Error(errs.join(" "));
+        // a claimed workspace is created once, and only while its link is valid
+        if (d.pending && !self.store.rows("SELECT 1 FROM pending WHERE code = ? AND ts > ?", d.pending, Date.now() - TTL).length) throw new Error("This link is no longer valid; ask for a new one.");
         reg.import(doc, s.user);
+        if (d.pending) self.store.exec("DELETE FROM pending WHERE code = ?", d.pending);
         const k = await key();
         const has = (n: string) => !!self.secrets.get(n);
         if (d.token) await self.put(doc.tracker.token, doc.id, await unseal(k, d.token), d.token);
@@ -563,6 +590,12 @@ export class InstanceHost implements InstanceApi {
     const invite = /^\/start(?:@\w+)?\s+(i_\w+)\s*$/.exec(e.text ?? "")?.[1];
     if (invite && !person) {
       await manager.redeem(e.from, e.at, invite);
+      return {};
+    }
+    // a claim link (t.me/<bot>?start=c_…) of a workspace an agent prepared (POST /pending)
+    const claim = /^\/start(?:@\w+)?\s+(c_[0-9a-f]{32})\s*$/.exec(e.text ?? "")?.[1];
+    if (claim && !person) {
+      await manager.claim(e.from, e.at, claim, e.username);
       return {};
     }
     if (cmd === "setup") {

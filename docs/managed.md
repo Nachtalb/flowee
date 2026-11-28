@@ -165,6 +165,26 @@ repositories stay).
   prompts.
 - The configuration API does the same for automation (docs/api.md, "Configuration API").
 
+## Claim links
+
+An agent that is not the operator prepares a whole workspace with `POST /pending` (docs/api.md, "Pending
+workspaces") and gives its person the answered link, `https://t.me/<bot>?start=c_<code>`. Opening it sends
+`/start c_<code>` in a private chat with the instance bot:
+
+- An unknown, expired or used code: "This link is no longer valid; ask for a new one."
+- With `expect`, anyone but that user id or `@username` (any case) is refused in one sentence; the link stays valid
+  for the expected person.
+- The wizard's rules apply at the tap: `instance.creators`, `instance.limits.workspacesPerUser`, the repositories
+  free. A refusal is one sentence; the link stays valid.
+- The first allowed tap binds the link to that person: from then on a tap by anyone else is refused.
+- The wizard opens over the document as for an import ("📥 An agent prepared `<id>`. I ask only for what is missing,
+  then you confirm."), with a free id if another workspace took it meanwhile. It asks where the cards go (the
+  document's chat is never taken), the tracker token, the own bot when the document says `chat.managed`, then the
+  usual confirm. ✖ Cancel creates nothing; the link stays until it expires.
+- On confirm the person is the workspace's creator and its only owner (`owners[].chat` is theirs, whatever the
+  document said), the project key file is handed over in the chat as at the end of the wizard, and the link is used
+  up.
+
 ## Routing
 
 | Arrives on | Goes to |

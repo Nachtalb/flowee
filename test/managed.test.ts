@@ -1757,4 +1757,89 @@ describe("pending workspaces: POST /pending", () => {
     const r = await pending({ workspace: WS }, "10.1.1.1", env);
     expect(r).toEqual({ status: 501, body: { ok: false, error: "unsupported", message: "Workspace creation needs the managed mode." } });
   });
+
+  // ---- the claim: `/start c_…` in a private chat with the instance bot ----
+  const LIB = { ...WS, id: "lib", tracker: { ...WS.tracker, repos: ["acme/lib"] }, owners: [{ name: "A", chat: "999" }] };
+  const linkOf = async (body: unknown) => ((await pending(body)).body.link as string).split("=")[1];
+  const start = (from: number, code: string, username?: string) =>
+    post("/telegram", { update_id: ++uid, message: { message_id: uid, from: { id: from, is_bot: false, first_name: "U", ...(username ? { username } : {}) }, chat: { id: from, type: "private" }, date: 1, text: `/start ${code}` } });
+  const LEAD = (id: string) => `<p>📥 An agent prepared <code>${id}</code>. I ask only for what is missing, then you confirm.</p>`;
+  const NOT = (why: string) => ["<p>⚠️ <b>Workspace not claimed</b></p>", `<p>${why}</p>`, ROW(CB("📂 My workspaces", "m:list"))].join("");
+  const GONE = NOT("This link is no longer valid; ask for a new one.");
+  const ELSE = NOT("This link was made for someone else; ask whoever sent it for one of your own.");
+
+  it("a tap opens the wizard over the prepared document; confirming makes the tapper its owner, once", async () => {
+    const code = await linkOf({ workspace: LIB });
+    await start(200, code);
+    // repositories, bot and flow come from the document; where the cards go and the token are asked
+    expect(screen(200)).toBe(WHERE_HERE.replace("Step 5 of 7", "Step 1 of 3").replace("<p><b>Where", `${LEAD("lib")}<p><b>Where`).replace(NAV, CANCEL));
+    await tap(200, "w:next:here");
+    await dm(200, TOKEN);
+    expect(screen(200)).toContain("<p><b>Create the workspace <code>lib</code>?</b></p>");
+    await tap(200, "w:confirm");
+    // the document names its agent with a secret of its own: that one is handed over, in this chat
+    const s = await handed([]);
+    expect(tg.of("sendDocument").at(-1)?.chat_id).toBe("200");
+    expect((await api(s.owner, "/w/lib/v1/whoami")).body.instance).toBe("owner");
+    const got = (await admin("GET", "/admin/workspaces/lib")).body;
+    expect([got.owner, got.workspace.owners, got.workspace.chat.chatId]).toEqual(["200", [{ name: "A", chat: "200" }], "200"]);
+    expect(await rows()).toEqual([]);
+    await start(200, code);
+    expect(screen(200)).toBe(GONE);
+    // an expired code is no longer valid either
+    const old = await linkOf({ workspace: { ...LIB, id: "old", tracker: { ...WS.tracker, repos: ["acme/web"] } } });
+    await runInDurableObject(env.INSTANCE.get(env.INSTANCE.idFromName("instance")), (o: Instance) => void o.host.store.exec("UPDATE pending SET ts = ?", Date.now() - 24 * 3600e3 - 1));
+    await start(100, old);
+    expect(screen(100)).toBe(GONE);
+    await start(100, `c_${"0".repeat(32)}`);
+    expect(screen(100)).toBe(GONE);
+  });
+
+  it("only an allowed person claims; with expect only that one; the first allowed tap binds it; Cancel keeps the code", async () => {
+    // not among the creators: refused, the code stays for an allowed person
+    const code = await linkOf({ workspace: LIB });
+    await start(300, code);
+    expect(screen(300)).toBe(NOT("Only the people this instance allows may set up workspaces; ask its owner."));
+    expect((await rows())[0].expect).toBeNull();
+    await start(200, code);
+    expect(screen(200)).toContain(LEAD("lib"));
+    // bound to 200 now: Cancel creates nothing, the code still opens for 200 only
+    await tap(200, "w:cancel");
+    expect((await admin("GET", "/admin/workspaces/lib")).status).toBe(404);
+    expect((await rows())[0].expect).toBe("200");
+    await start(100, code);
+    expect(screen(100)).toBe(ELSE);
+    await start(200, code);
+    expect(screen(200)).toContain(LEAD("lib"));
+    await runInDurableObject(env.INSTANCE.get(env.INSTANCE.idFromName("instance")), (o: Instance) => void o.host.store.exec("DELETE FROM pending"));
+    // expect by @username (any case) and by user id
+    const byName = await linkOf({ workspace: LIB, expect: "@Bea" });
+    await start(100, byName, "cid");
+    expect(screen(100)).toBe(ELSE);
+    await start(200, byName, "bea");
+    expect(screen(200)).toContain(LEAD("lib"));
+    const byId = await linkOf({ workspace: LIB, expect: "200" });
+    await start(100, byId);
+    expect(screen(100)).toBe(ELSE);
+    await start(200, byId);
+    expect(screen(200)).toContain(LEAD("lib"));
+    // over workspacesPerUser (3): refused, the code stays
+    for (const r of ["acme/app", "acme/web", "acme/api"]) await admin("PUT", `/admin/workspaces/${r.slice(5)}`, { ...WS, id: r.slice(5), tracker: { ...WS.tracker, repos: [r] } });
+    const full = await linkOf({ workspace: LIB });
+    await start(100, full);
+    expect(screen(100)).toBe(NOT("You have 3 workspaces, the most this instance allows; delete one first."));
+    expect((await rows()).length).toBe(3);
+  });
+
+  it("a taken id gets a free one; a repository taken since the POST is refused", async () => {
+    const code = await linkOf({ workspace: { ...LIB, id: "app" } });
+    await admin("PUT", "/admin/workspaces/app", { ...WS, id: "app", tracker: { ...WS.tracker, repos: ["acme/app"] } });
+    await start(200, code);
+    expect(screen(200)).toContain(LEAD("app-2"));
+    await tap(200, "w:cancel");
+    const twin = await linkOf({ workspace: { ...LIB, id: "twin", tracker: { ...WS.tracker, repos: ["acme/web"] } } });
+    await admin("PUT", "/admin/workspaces/web", { ...WS, id: "web", tracker: { ...WS.tracker, repos: ["acme/web"] } });
+    await start(200, twin);
+    expect(screen(200)).toBe(NOT("$.tracker.repos[0]: 'acme/web' is already in workspace 'web'; a repository belongs to one workspace only."));
+  });
 });

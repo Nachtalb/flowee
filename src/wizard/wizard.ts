@@ -65,6 +65,8 @@ export interface Draft {
   hook?: string;
   /** A workspace without a chat (imported that way): the bind step is skipped. */
   noChat?: boolean;
+  /** The SHA-256 of the claim link this draft was opened from (`POST /pending`): creating the workspace uses it up. */
+  pending?: string;
 }
 
 export interface Session {

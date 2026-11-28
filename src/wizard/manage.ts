@@ -7,7 +7,7 @@ import { btn, copyBtn, esc, facts, linkBtn, heading, option, options, question, 
 import type { Block, Chat, ChatRef, View } from "../ports/chat";
 import type { BotAccess } from "../ports/bots";
 import type { AgentRow } from "../core/agents";
-import { chatLabel, extName, type Part, roleName, Wizard, type WizardHost, wayOf } from "./wizard";
+import { chatLabel, type Draft, extName, type Part, roleName, Wizard, type WizardHost, wayOf } from "./wizard";
 
 export interface ManageHost extends WizardHost {
   /** Whether the user manages the document by other means than being its creator or a manager (a terminal key). */
@@ -19,6 +19,8 @@ export interface ManageHost extends WizardHost {
   invite?(id: string, by: string): Promise<string>;
   /** Redeems an invite code: the workspace the user manages now, or undefined for a used, expired or unknown code. */
   redeem?(code: string, user: string): Promise<string | undefined>;
+  /** A claim link's code: the draft over its pending workspace, bound to the user from now on, or one sentence why not. */
+  claim?(code: string, user: string, username?: string): Promise<Draft | string>;
   /** The workspace's `managers`, rewritten. */
   setManagers?(id: string, managers: string[]): Promise<void>;
   /** A chat user's name, as last seen (undefined: never seen). */
@@ -257,6 +259,16 @@ export class Manager {
       [heading("🧑‍💼", `You manage ${code(id)} now`), text("Its configuration, secrets, agents and managers are yours to change too; its tickets are still answered where its inbox is."), row(b("📂 Open it", `ws:${id}`))],
       true,
     );
+  }
+
+  /** `/start <code>` of a claim link: the wizard over the workspace an agent prepared, or one sentence why not. */
+  async claim(user: string, at: ChatRef, link: string, username?: string) {
+    const r = (await this.host.claim?.(link, user, username)) ?? "This link is no longer valid; ask for a new one.";
+    if (typeof r === "string") return this.show(user, at, [heading("⚠️", "Workspace not claimed"), text(esc(r)), mine()], true);
+    await this.wizard.over(user, at, r, undefined, undefined, {
+      lead: [text(`📥 An agent prepared ${code(r.id ?? "")}. I ask only for what is missing, then you confirm.`)],
+      bottom: true,
+    });
   }
 
   /** Who can use the workspace in the terminal: each person a row with its own button, adding one makes a key. */

@@ -239,7 +239,7 @@ instance keeps it as pending and answers a claim link; the person opens it in a 
 The code is 128 random bits, kept only as its SHA-256. A pending workspace lives one day, after which the
 instance's housekeeping removes it. Until it is claimed it is inert: not in the registry or `GET /admin/workspaces`,
 no tracker call, no webhook, no chat message, and its id and repositories are not reserved (they are checked again
-at the claim).
+at the claim). What the tap does: docs/managed.md, "Claim links".
 
 ## The terminal interface
 
