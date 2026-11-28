@@ -192,6 +192,7 @@ describe("the root document", () => {
     expect(md).toContain("6. The agents: read the roles this workspace's flow offers with `python3 scripts/flowee.py roles`");
     expect(md).toContain("`python3 scripts/flowee.py agents add <role> <name>`");
     expect(md).toContain("hand the validated document to its operator");
+    expect(md).not.toContain("/pending");
     expect(md).toMatch(/\n8\. Never: print, log or echo a secret/);
     const etag = r.headers.get("etag") ?? "";
     expect((await get("/", { "if-none-match": etag })).status).toBe(304);
@@ -204,6 +205,8 @@ describe("the root document", () => {
     expect(md).toContain("- New workspaces by the user: yes, for the instance owner (up to 5 each): in a private chat with @flowee_test_bot, `/setup` starts the wizard");
     expect(md).toContain("the user sends the `.json` file to @flowee_test_bot");
     expect(md).toContain("PUT https://flowee.test/admin/workspaces/<id>");
+    expect(md).toContain("An agent prepares one for them with `POST https://flowee.test/pending` (no token)");
+    expect(md).toContain("   - With a claim link (the usual way for you): `POST https://flowee.test/pending` with `{\"workspace\": <the document>, \"expect\":");
     expect(md).toContain("press **🤖 Create the bot**");
     expect(md).not.toContain("100");
   });

@@ -23,6 +23,11 @@ Follow it literally; this skill only says when and points to the parts.
 3. The variant's procedure, all setup before the first start: 4 (a hosted instance through its Telegram bot),
    5 (the published image `ghcr.io/nachtalb/flowee` under Docker, Compose, Podman, Quadlet or `wslc`),
    6 (one executable or a clone), 9 (an own Cloudflare deployment).
+   On a managed instance without its admin token, hand the workspace over with a claim link (4, step 3): `POST
+   <url>/pending` with `{"workspace": <doc>, "expect": "@username"}` answers a single-use `t.me` link valid one day;
+   `expect` (the person's Telegram user id or `@username`, optional) keeps anyone else from claiming it. The person
+   opens it, gives the tracker token and where the cards go in the chat (never send a token with the document),
+   confirms, becomes the owner and gets the project key file. The chat import is the alternative.
 4. The project side (7) and the checks with what they print (8); report what they printed, not what should happen.
 
 ## Where the details are

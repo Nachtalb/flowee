@@ -196,11 +196,30 @@ Nothing is installed. The workspace lives on that instance.
 2. Write the workspace document (3.1, without `chat` and `tui`: the bot asks where the tickets go) and validate it
    against that instance: `curl -fsS -H 'content-type: application/json' --data @acme.json <instance>/validate`
    until it answers `{"ok": true, ...}`. Show it to the user.
-3. Tell the user, literally: "Open Telegram, search for @<bot from the root document>, tap **Start**. Then send it the
-   file `acme.json` (paperclip → File). Answer its questions: which bot (💬 This bot, or 🤖 A new bot, then tap
-   **🤖 Create the bot**), where the tickets appear, and the tracker token (tap 🔑 Create a token, create it, paste
-   it: the bot deletes the message at once). At the end it sends a key file: run the block in that file in your
-   terminal, then tap 🗑 under it." Without a document, `/setup` starts the same wizard.
+3. Hand it over with a claim link (the default when you have no admin token for the instance): send the document
+   to `POST <instance>/pending` and give the user the link it answers.
+
+   ```sh
+   printf '{"workspace": %s, "expect": "@username"}' "$(cat acme.json)" \
+     | curl -fsS -H 'content-type: application/json' --data @- <instance>/pending
+   # {"ok": true, "link": "https://t.me/<bot>?start=c_<code>", "expires": "<ISO time>"}
+   ```
+
+   `expect` is the user's Telegram `@username` or user id, so nobody else can claim the link; leave it out when you
+   do not know it (then the first allowed person who opens it does). No token goes with the document: the user gives
+   it in the chat. A `400` lists `problems` like `/validate`; fix them and post again. The link is valid for one day
+   and once. Tell the user, literally: "Open this link: <link>. Tap **Start**, then answer the bot's questions: where
+   the tickets appear, which bot if it asks (tap **🤖 Create the bot**), and the tracker token (tap 🔑 Create a
+   token, create it, paste it: the bot deletes the message at once). Confirm with ✅ Create the workspace. At the
+   end it sends a key file: run the block in that file in your terminal, then tap 🗑 under it." The person who
+   confirms becomes the workspace's owner, whatever `owners` said.
+
+   The alternative, the file in the chat: tell the user, literally: "Open Telegram, search for @<bot from the root
+   document>, tap **Start**. Then send it the file `acme.json` (paperclip → File). Answer its questions: which bot
+   (💬 This bot, or 🤖 A new bot, then tap **🤖 Create the bot**), where the tickets appear, and the tracker token (tap
+   🔑 Create a token, create it, paste it: the bot deletes the message at once). At the end it sends a key file: run
+   the block in that file in your terminal, then tap 🗑 under it." Without a document, `/setup` starts the same
+   wizard.
 4. Meanwhile prepare the project side (7). What only the user can do: create the tracker token, tap the bot's
    buttons, add the bot to a group, run the key file's block (it stores the project key with mode 600 at
    `~/.secrets/flowee/<workspace>/key`). You never see the token or the key.
