@@ -1423,10 +1423,10 @@ describe("groups, topics and preconfigured workspaces", () => {
     expect(screen(300)).toBe(
       ["<p>⚠️ <b>Not yours to manage</b></p>", "<p>Only the people who manage <code>app</code> can change it; ask the one who set it up.</p>", ROW(CB("📂 My workspaces", "m:list"))].join(""),
     );
-    // the wizard runs in private chats only: in the bound group /setup is the envoy's unknown command (text)
+    // the wizard runs in private chats only: in the bound group /setup is the envoy's unknown command (ignored)
     tg.calls = [];
     await group(100, "/setup");
-    expect(tg.sent("sendRichMessage").map((m) => [m.chat_id, m.rich_message.html])).toEqual([["-100777", "<p>Reply to a card to answer it.</p>"]]);
+    expect(tg.sent("sendRichMessage")).toEqual([]);
   });
 
   it("a preconfigured workspace of FLOWEE_CONFIG is served, owned by the instance owner, editable in the menu", async () => {

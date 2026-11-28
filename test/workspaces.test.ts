@@ -85,8 +85,8 @@ describe("standalone mode", () => {
       message: { message_id: 7, from: { id: 100000001 }, chat: { id: 100000001, type: "private" }, managed_bot_created: { bot: { id: 77 } } },
     });
     expect(tg.calls.some((c) => /ManagedBot/i.test(c.method))).toBe(false);
-    // the owner's private chat answers as to any stray message; the rest gets no reply at all
-    expect(texts()).toEqual(Array(5).fill("Reply to a card to answer it."));
+    // the commands are ignored; the service message is answered as any stray message
+    expect(texts()).toEqual(["Reply to a card to answer it."]);
   });
 
   it("refuses to run in any other mode", async () => {

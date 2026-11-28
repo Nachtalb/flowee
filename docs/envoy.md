@@ -23,7 +23,7 @@ Names used below:
 |---|---|
 | 1 | `setMyCommands` (default scope), in this order: `start` "what this bot does", `todo` "open items", `postponed` "postponed tickets", `new` "new ticket". |
 | 2 | Per-chat menu (scope `chat`) with counts: `todo` "`N` open items", `postponed` "`P` postponed tickets"; set after every command, button, recorded answer and poll, only when the whole list changed; a failed call is not retried until `/start`. |
-| 3 | Hidden commands that work when typed: `/next`, `/prev`, `/skip`, `/stats`, `/help`, `/search <words>`; arguments of the others are ignored; `/cmd@OtherBot` and unknown commands are handled as plain text. |
+| 3 | Hidden commands that work when typed: `/next`, `/prev`, `/skip`, `/stats`, `/help`, `/search <words>`; arguments of the others are ignored; `/cmd@OtherBot` and unknown commands (Telegram's shape: `/` + 1–32 letters, digits or `_`, optional `@bot`, then a space or the end; a photo's caption too) are ignored in every chat: no draft, no answer, no reply; a reply to a card included. `/home/x`, `/ x` and `/` stay plain text. |
 | 4 | `/start` and `/help`: clear the menu mark, then straight to work: the current item (or the first open one) as a card with the bar under it; nothing open: the bar alone. |
 | 5 | `/todo`: the bar at the bottom becomes page 1 of the list (row 27). |
 | 6 | `/postponed`: the bar becomes page 1 of the postponed table (row 31). |

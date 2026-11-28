@@ -64,6 +64,8 @@ export const COMMANDS: Command[] = [
 ];
 /** A workspace's own bot: no inline mode, no bot management, joins groups, privacy mode on (docs/telegram.md). */
 export const OWN_BOT = { readAllGroupMessages: false, canJoinGroups: true, topicsInPrivate: false, inline: false, manageBots: false };
+// Telegram's command shape: commands not Flowee's (another bot's, unknown names) are never text
+const COMMAND = /^\/\w{1,32}(@\w+)?(\s|$)/;
 const NAMES = ["start", "todo", "postponed", "new", "next", "prev", "skip", "stats", "help", "search"];
 const SEARCH_USAGE = "Usage: /search words to find";
 
@@ -516,7 +518,7 @@ export class Envoy implements Inbox {
     return undefined;
   }
 
-  /** `/name[@bot] args`; anything else (other bots, unknown names) is not a command. */
+  /** `/name[@bot] args`; anything else (other bots, unknown names) is not Flowee's command. */
   private command(text?: string): { name: string; args: string } | undefined {
     if (!text?.startsWith("/")) return undefined;
     const sp = text.indexOf(" ");
@@ -689,6 +691,7 @@ export class Envoy implements Inbox {
   private async handle(msgs: ChatMessage[]) {
     const first = msgs[0];
     if (!first) return;
+    if (msgs.some(({ content: c }) => typeof c === "object" && COMMAND.test("text" in c ? c.text : c.caption))) return;
     // search words first: a reply to the results bar must not answer the item under it
     if (msgs.some((m) => this.isSearch(m))) {
       const t = msgs.length === 1 && first.text && hasTerms(first.text) ? first.text : undefined;

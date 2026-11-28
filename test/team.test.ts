@@ -62,6 +62,22 @@ describe("a team in a group", () => {
     expect(squad.last(1)).toBe("Fay via chat: Also fast.");
   });
 
+  it("in a group and a topic, another bot's or an unknown command is ignored; Flowee's own still work (3)", async () => {
+    const card = await escalate(squad, 1, "d");
+    tg.calls = [];
+    await hook(reply(-100903, person(310, "Fay"), card, "/something", 4));
+    await hook(reply(-100903, person(310, "Fay"), card, "/todo@OtherBot", 4));
+    expect(squad.issues.get(1)?.comments.length).toBe(1);
+    expect(tg.calls).toEqual([]);
+    const c2 = await escalate(crew, 2, "c");
+    tg.calls = [];
+    await hook(reply(-100902, person(302, "Dan"), c2, "/ping", undefined));
+    expect(crew.issues.get(2)?.comments.length).toBe(1);
+    expect(tg.calls).toEqual([]);
+    await hook(reply(-100903, person(310, "Fay"), card, "/todo", 4));
+    expect(tg.sent("sendRichMessage").length).toBe(1);
+  });
+
   it("✅ OK pressed by a member is signed with the member's name; a second press hears who was first", async () => {
     const card = await escalate(squad, 2, "d");
     const press = (from: ReturnType<typeof person>) => ({

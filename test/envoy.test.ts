@@ -335,10 +335,27 @@ describe("answers (34-42)", () => {
     expect(texts().at(-1)).toBe("⚠️ #1: not recorded: GitHub answered 503 for reading #1. It is open again and your text is kept.");
   });
 
-  it("nothing on screen: Reply to a card to answer it; unknown commands are text (3, 38)", async () => {
+  it("nothing on screen: Reply to a card to answer it; unknown commands are ignored, slash text is not (3, 38)", async () => {
     await hook(msg("hello"));
     await hook(msg("/inbox"));
-    expect(texts()).toEqual(["Reply to a card to answer it.", "Reply to a card to answer it."]);
+    await hook(msg("/todo@OtherBot"));
+    expect(texts()).toEqual(["Reply to a card to answer it."]);
+    for (const t of ["/home/user/file is broken", "/ alone", "/"]) await hook(msg(t));
+    expect(texts()).toHaveLength(4);
+  });
+
+  it("a command-shaped reply to a card, or caption of an album part, is not an answer (3)", async () => {
+    const note = await escalated();
+    await hook(msg("/something", note));
+    await hook(msg("/todo@OtherBot blue", note));
+    await hook(msg(undefined, note, { media_group_id: "g2", caption: "/ban@OtherBot", photo: [{ file_id: "a", width: 1, height: 1, file_size: 5 }] }));
+    expect(tg.calls).toEqual([]);
+    await inFlow((f) => f.sql.exec("UPDATE albums SET ts = ts - 5000"));
+    await runDurableObjectAlarm(stub());
+    expect(tg.sent("setMessageReaction")).toEqual([]);
+    expect(gh.issues.get(1)?.comments.filter((c) => c.body.startsWith("Ann:"))).toHaveLength(0);
+    await hook(msg("/search@shopenvoybot Ticket"));
+    expect(tg.calls.length).toBeGreaterThan(0);
   });
 
   it("photos and files are uploaded to paste.example and linked (39)", async () => {
@@ -431,6 +448,17 @@ describe("new ticket (7, 43-46)", () => {
     await hook(press("X"));
     expect(toasts().at(-1)).toBe("New ticket dropped");
     expect(html(rich().at(-1) as never)).toBe(nav(undefined, 0));
+  });
+
+  it("command-shaped messages do not touch the draft; slash text does (3)", async () => {
+    await hook(press("t"));
+    await hook(msg("/unknown"));
+    await hook(msg("/new@OtherBot"));
+    expect(reactions()).toEqual([]);
+    await hook(msg("/home/user/file is broken"));
+    expect(reactions()).toEqual(["✍"]);
+    await hook(press("F"));
+    expect(gh.issues.get(1)?.title).toBe("/home/user/file is broken");
   });
 
   it("a long first line is cut at a word", async () => {
