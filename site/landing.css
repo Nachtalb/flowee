@@ -196,6 +196,7 @@ h3 { font-size: 19px; font-weight: 700; }
 
 .variants { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px; }
 .variants .card { display: flex; flex-direction: column; }
+.sprite { position: absolute; }
 .ic { display: block; width: 30px; height: 30px; margin-bottom: 14px; fill: none; stroke: var(--accent); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .ic.amber { stroke: var(--amber); }
 .variants pre { margin: auto 0 0; padding-top: 16px; }
