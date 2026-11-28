@@ -1192,6 +1192,27 @@ describe("the management menu: one living message", () => {
     expect(screen(100)).toContain("<p>📂 <b><code>app</code></b> · ▶ running</p>");
   });
 
+  it("managers: a joined notice is kept when the inviter's next press has its own toast, then shown once", async () => {
+    await sharedSetup(100);
+    const say = (from: number, text: string, name: string) => dm(from, text, { from: { id: from, is_bot: false, first_name: name } });
+    const codeOf = (chat: number) => /start=(i_[0-9a-f]{32})/.exec(screen(chat))?.[1] as string;
+    const toast = () => tg.of("answerCallbackQuery").at(-1)?.text;
+    await dm(100, "/workspaces");
+    await tap(100, "m:ws:app");
+    await tap(100, "m:mg:app");
+    await tap(100, "m:mgadd:app");
+    await say(300, `/start ${codeOf(100)}`, "Bea");
+    await tap(100, "m:mgadd:app");
+    expect(toast()).toBe("🧑‍💼 Bea manages app now");
+    await say(301, `/start ${codeOf(100)}`, "Cid");
+    await tap(100, "m:mgrm:app:301:yes");
+    expect(toast()).toBe("➖ Manager removed");
+    await tap(100, "m:mg:app");
+    expect(toast()).toBe("🧑‍💼 Cid manages app now");
+    await tap(100, "m:mg:app");
+    expect(toast()).toBeUndefined();
+  });
+
   it("the agents screen: who exists, its role, last seen, what it holds; pause and resume one, remove one and its ticket goes back to the queue", async () => {
     const s = await sharedSetup(100);
     app.add({ number: 1, state_label: "ready" });

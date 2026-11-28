@@ -566,10 +566,11 @@ export class InstanceHost implements InstanceApi {
         if (e.data !== "m:rmfile") await wizard.living.adopt(e.from, at, e.message);
         if (e.data.startsWith("w:")) await wizard.input(e.from, at, { kind: "press", data: e.data, message: e.message });
         else toast = (await manager.press(e.from, at, e.data, e.message)) ?? undefined;
-        const joined = this.kv(`joined:${e.from}`);
+        // a press with its own toast keeps the joined notice for the next one
+        const joined = toast === undefined && this.kv(`joined:${e.from}`);
         if (joined) {
           this.store.exec("DELETE FROM kv WHERE k = ?", `joined:${e.from}`);
-          toast ??= joined;
+          toast = joined;
         }
       } catch (err) {
         console.error("press failed", err);
