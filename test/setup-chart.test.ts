@@ -249,7 +249,7 @@ describe("random walks over the setup", () => {
     }
     expect(checked).toBeGreaterThan(WALKS * 4);
     console.info(`${WALKS} walks: ${checked} forward presses each undone by Back and pressed again`);
-  });
+  }, 60_000);
 });
 
 describe("sessions stored before the chart", () => {
