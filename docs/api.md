@@ -78,6 +78,7 @@ hand out and keep.
 | `GET /v1/whoami` | | `instance`, `role` (the agent acting) |
 | `GET /v1/queue` | | `role`, `queue: [n…]` (what `next` would hand out), `claim: {n, since, touched} \| null`; board and owner also `inbox: [n…]`; `source: "mirror" \| "tracker"`: from the webhook-fed copy of the open tickets (no tracker call) or a listing of the tracker (docs/webhooks.md) |
 | `GET /v1/sync` | | `sync: {webhooks, repos: [{alias, repo, mode: "webhook" \| "poll", reason?, via?: "api" \| "manual", missing?, url?, lastDelivery?, lastListing?}]}`: how each repository learns of changes |
+| `GET /v1/board` | | `tickets: [{n, url, status}]` by ticket: every ticket the mirror knows (docs/webhooks.md), open ones and those it saw close; `status` is the board column of its state (the chart's `meta.status`, as `tracker.project` sets it; closed: `Done`), `null` without one. No tracker call, so a board sync kept outside the instance can poll it |
 | `GET /v1/show?n=N` | | `n`, `title`, `state`, `claim`, `depends_on`, `blocked_by`, `commits`, `origin` (board review), `answers: [{ts, text}]` |
 | `POST /v1/next` | `{}` | `ticket: {n, title, state, resumed, origin?, answers?}` or `ticket: null` |
 | `POST /v1/heartbeat` | `{n}` | `touched` |

@@ -32,6 +32,18 @@ describe("several repositories", () => {
     expect(lib.label(1)).toEqual(["ready"]);
   });
 
+  it("GET /v1/board names each ticket alias#n with its own repository's URL", async () => {
+    app.add({ number: 1, state_label: "ready" });
+    lib.add({ number: 2, state_label: "testing" });
+    await inFlow(async (f) => {
+      for (const r of f.tracker.list) await f.events.fetch(r);
+    }, "multi");
+    expect((await m("dev1", "board")).body.tickets).toEqual([
+      { n: "app#1", url: "https://github.com/acme/app/issues/1", status: "Todo" },
+      { n: "lib#2", url: "https://github.com/acme/lib/issues/2", status: "In progress" },
+    ]);
+  });
+
   it("tickets are alias#n in bodies, query strings and errors; a bare number is refused", async () => {
     lib.add({ number: 4, state_label: "ready", body: "## Acceptance\n- x\n\nDepends on: app#1, #2" });
     app.add({ number: 1, state_label: "ready" });

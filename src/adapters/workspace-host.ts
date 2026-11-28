@@ -250,6 +250,10 @@ export class WorkspaceHost {
       if (!(await auth(rt.flow, req))) return json({ ok: false, error: "unauthorized", message: "Unknown or missing token." }, 401);
       return json({ ok: true, sync: rt.flow.events.status() });
     }
+    if (url.pathname === "/v1/board" && req.method === "GET") {
+      if (!(await auth(rt.flow, req))) return json({ ok: false, error: "unauthorized", message: "Unknown or missing token." }, 401);
+      return json({ ok: true, tickets: rt.flow.events.board() });
+    }
     const origin = url.pathname === "/setup" ? req.headers.get(ORIGIN_HEADER) : null;
     if (origin && /^https?:\/\//.test(origin)) {
       this.store.exec("INSERT OR REPLACE INTO meta VALUES ('publicUrl', ?)", origin);

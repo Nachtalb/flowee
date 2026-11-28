@@ -32,7 +32,9 @@ command (`next`, `handoff`, `pass`, …) still reads the ticket from the tracker
    repository starts using webhooks, after any gap and on every reconcile, and kept current by re-reading the ticket
    each event names. The agents' `queue` answers from it while the repository's webhook is healthy
    (`"source": "mirror"`); otherwise `queue` reads the tracker (`"source": "tracker"`). `next` and every other
-   command always read the tracker.
+   command always read the tracker. A ticket that closes stays in the mirror as closed (from its event, or missing
+   from the next listing), so `GET /v1/board` (docs/api.md) lists it too; tickets closed before Flowee listed the
+   repository are not in it.
 5. **Reconcile.** With healthy webhooks a full listing runs every `sync.reconcileMinutes` (30) to catch a lost
    delivery, together with the tracker's own report of the hook (GitHub `last_response`, GitLab `alert_status`).
 

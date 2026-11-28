@@ -1,8 +1,8 @@
 // Webhooks in the core (docs/webhooks.md): verified deliveries become events queued in the workspace's store; the
-// alarm turns them into targeted work on the one ticket or repository they name, and keeps a mirror of the open
-// tickets that answers the agents' `queue` and the envoy's sync without a tracker call. A slow reconcile lists
-// everything to catch missed deliveries; a repository without healthy webhooks is polled as before. Events are
-// hints: every command still re-reads the ticket from the tracker.
+// alarm turns them into targeted work on the one ticket or repository they name, and keeps a mirror of the tickets
+// (the open ones, and those it saw close) that answers the agents' `queue` and `board` and the envoy's sync without
+// a tracker call. A slow reconcile lists everything to catch missed deliveries; a repository without healthy webhooks
+// is polled as before. Events are hints: every command still re-reads the ticket from the tracker.
 import type { Delivery, TrackerEvent } from "../ports/hooks";
 import type { Issue, IssuePatch } from "../ports/tracker";
 import { fileDependencyTicket, moveTestedTag } from "./code";
@@ -102,15 +102,29 @@ export class Webhooks {
 
   private range = (r: Repo) => [r.slot * SLOT, (r.slot + 1) * SLOT] as const;
 
-  mirrored(r: Repo): Issue[] {
+  /** Every ticket the mirror knows of the repository, closed ones included. */
+  private known(r: Repo): Issue[] {
     return this.f
       .rows<{ issue: string }>("SELECT issue FROM mirror WHERE n >= ? AND n < ? ORDER BY n", ...this.range(r))
       .map((x) => JSON.parse(x.issue) as Issue);
   }
 
+  mirrored(r: Repo): Issue[] {
+    return this.known(r).filter((i) => i.open);
+  }
+
   private put(i: Issue) {
-    if (i.open) this.f.db.exec("INSERT OR REPLACE INTO mirror VALUES (?, ?)", i.n, JSON.stringify(i));
-    else this.f.db.exec("DELETE FROM mirror WHERE n = ?", i.n);
+    this.f.db.exec("INSERT OR REPLACE INTO mirror VALUES (?, ?)", i.n, JSON.stringify(i));
+  }
+
+  /** `GET /v1/board`: every ticket the mirror knows with its board column (the state's `meta.status`), no tracker call. */
+  board() {
+    return this.f.tracker.list.flatMap((r) =>
+      this.known(r).map((i) => {
+        const s = this.f.stateOrNull(i);
+        return { n: this.f.ref(i.n), url: i.url, status: (s && this.f.flow.meta(s).status) || null };
+      }),
+    );
   }
 
   /**
@@ -129,7 +143,9 @@ export class Webhooks {
   /** A full listing of one repository from the tracker; the mirror becomes it. */
   async fetch(r: Repo): Promise<Issue[]> {
     const issues = (await r.tracker.openIssues()).map((i) => ({ ...i, n: this.f.tracker.id(r, i.n) }));
-    this.f.db.exec("DELETE FROM mirror WHERE n >= ? AND n < ?", ...this.range(r));
+    const listed = new Set(issues.map((i) => i.n));
+    // an open ticket missing from the listing was closed: kept as such for the board
+    for (const i of this.mirrored(r)) if (!listed.has(i.n)) this.put({ ...i, open: false });
     for (const i of issues) this.put(i);
     const st = this.state(r);
     st.listed = this.f.clock.now();

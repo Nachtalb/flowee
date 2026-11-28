@@ -395,3 +395,45 @@ describe("alarms", () => {
     await sameAsTrackerAnySource();
   });
 });
+
+describe("board", () => {
+  it("GET /v1/board: every ticket the mirror knows with its board column, closed ones as Done, no tracker call", async () => {
+    fx.hk.add({ state_label: "ready" });
+    fx.hk.add({ state_label: "in development" });
+    fx.hk.add({ state_label: "postponed" });
+    fx.hk.add({ state_label: ["ready", "testing"] });
+    await cron();
+    change(1, [], T, false);
+    await deliver("hooks", "hooks", "issues", GH.issues("acme/hooks", 1), await secret());
+    await alarm();
+    change(2, [], T, false); // its delivery is lost: the reconcile's listing keeps it as closed
+    T += 31 * MIN;
+    await cron();
+    const before = calls();
+    const r = await call("dev1", "board", undefined, undefined, "h");
+    expect(calls()).toBe(before);
+    const url = (n: number) => `https://github.com/acme/hooks/issues/${n}`;
+    expect(r.body).toEqual({
+      ok: true,
+      tickets: [
+        { n: 1, url: url(1), status: "Done" },
+        { n: 2, url: url(2), status: "Done" },
+        { n: 3, url: url(3), status: "On hold" },
+        { n: 4, url: url(4), status: null },
+      ],
+    });
+    expect((await run((f) => f.events.mirrored(f.tracker.list[0]))).map((i) => i.n)).toEqual([3, 4]);
+    // a state without a column
+    const cols = await run((f) => {
+      const meta = f.flow.meta;
+      f.flow.meta = (s) => (s === "postponed" ? { ...meta(s), status: undefined } : meta(s));
+      try {
+        return f.events.board().map((t) => t.status);
+      } finally {
+        f.flow.meta = meta;
+      }
+    });
+    expect(cols).toEqual(["Done", "Done", null, null]);
+    expect((await call(null, "board", undefined, undefined, "h")).status).toBe(401);
+  });
+});
