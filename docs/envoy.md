@@ -21,13 +21,14 @@ Names used below:
 
 | # | Behaviour |
 |---|---|
-| 1 | `setMyCommands` (default scope), in this order: `start` "what this bot does", `todo` "open items", `postponed` "postponed tickets", `new` "new ticket". |
+| 1 | `setMyCommands` (default scope), in this order: `start` "what this bot does", `todo` "open items", `postponed` "postponed tickets", `new` "new ticket", `working` "being worked on". |
 | 2 | Per-chat menu (scope `chat`) with counts: `todo` "`N` open items", `postponed` "`P` postponed tickets"; set after every command, button, recorded answer and poll, only when the whole list changed; a failed call is not retried until `/start`. |
 | 3 | Hidden commands that work when typed: `/next`, `/prev`, `/skip`, `/stats`, `/help`, `/search <words>`; arguments of the others are ignored; `/cmd@OtherBot` and unknown commands (Telegram's shape: `/` + 1–32 letters, digits or `_`, optional `@bot`, then a space or the end; a photo's caption too) are ignored in every chat: no draft, no answer, no reply; a reply to a card included. `/home/x`, `/ x` and `/` stay plain text. |
 | 4 | `/start` and `/help`: clear the menu mark, then straight to work: the current item (or the first open one) as a card with the bar under it; nothing open: the bar alone. |
 | 5 | `/todo`: the bar at the bottom becomes page 1 of the list (row 27). |
 | 6 | `/postponed`: the bar becomes page 1 of the postponed table (row 31). |
 | 7 | `/new`: the ➕ prompt and the File/Cancel bar (row 43). |
+| 55 | `/working`: the bar at the bottom becomes page 1 of the 🛠 Working table (row 56). |
 | 8 | `/next`, `/prev`: as ▶ Next / ◀ Prev; `/skip` as a reply to a card skips that card, else the current one. |
 | 9 | `/stats`: `📋 N open · ✅ M answered today` and, with an open item, `\n⏳ oldest: #n (age)`. |
 | 10 | `/search <words>`: results in a fresh bar; no words: `Usage: /search words to find`. |
@@ -51,7 +52,7 @@ Names used below:
 
 | # | Behaviour |
 |---|---|
-| 21 | Bar: `<p>✨ Inbox empty</p>` when nothing is open, `<p>N open</p>` when no card is shown; row `➕ New ticket`; row `◀ Prev`, `✅ OK` + `⏭ Skip` (only under an open item), `📋 List`, `▶ Next` (only when something is open), all centred; sent as a reply to the current card; the previous bar is deleted. |
+| 21 | Bar: `<p>✨ Inbox empty</p>` when nothing is open, `<p>N open</p>` when no card is shown; row `➕ New ticket` `🛠 Working`; row `◀ Prev`, `✅ OK` + `⏭ Skip` (only under an open item), `📋 List`, `▶ Next` (only when something is open), all centred; sent as a reply to the current card; the previous bar is deleted. |
 | 22 | Showing an item: its card (details open) with a forced reply, placeholder `Your test result…` (Test), `Where the sample is…` (Sample), else `Your answer…`, then the bar. |
 | 23 | ▶ Next: sends what was typed, shows the next open item (work order: skipped last, then oldest; wraps); none: bar + `✨ Inbox empty`. |
 | 24 | ◀ Prev: back through the last 30 shown items (skipped ones too); else `Nothing before this one`. |
@@ -64,6 +65,7 @@ Names used below:
 | 31 | `/postponed` table: `<p><b>💤 N postponed</b></p>`, `Nothing postponed`, paging `P:`, no Search; `Open` sends just the card (details open, no bar); a reply to it is the whole answer; `#n isn't postponed any more`. |
 | 32 | Typing `977` or `#977` (or `alias#977`) opens that item (open or answered); else `#977: Not in your inbox`. |
 | 33 | Buttons of older card layouts still do something: they open the card (`a:n:*`, `c:n`) or the list (`i:p`). |
+| 56 | 🛠 Working (same message, `W:p`), read-only: every ticket an agent claims, oldest claim first, from the claims and the open tickets already read (no tracker call per row): `<p><b>🛠 N being worked on</b></p>` + table `# State Agent For Title` (`For` = time since the claim, title cut to 40, `alias#n` with several repositories) with an `Open` link to the issue per row, 8 per page; row `◀ k/N ▶` `« Back`; nothing claimed: `<p>💤 Nothing is being worked on</p>` + `« Back`. A press on an old page shows the current data. |
 
 ## Answers
 

@@ -4,7 +4,7 @@ import type { Button, Command, View } from "../src/ports/chat";
 import type { TuiMessage, TuiSync } from "../src/ports/tui";
 
 /** Buttons of the envoy's bar (render.ts: nav, newBar, the lists' paging): they make a message the bar. */
-const NAV = /^(t|p|k|s|n|b|f|F|X|[LSP]:\d+)$/;
+const NAV = /^(t|p|k|s|n|b|f|F|X|[LSPW]:\d+)$/;
 
 export type Shown = TuiMessage & { touched: number };
 

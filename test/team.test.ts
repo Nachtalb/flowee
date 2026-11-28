@@ -2,7 +2,7 @@
 // only `chat.members`), the ticket records who answered (`texts.memberSign`), the first answer wins.
 import { beforeEach, describe, expect, it } from "vitest";
 import type { FakeGitHub, FakeTelegram } from "./fake";
-import { CARD_Q, call, hook, setup, wipe } from "./helpers";
+import { CARD_Q, call, claim, hook, setup, wipe } from "./helpers";
 
 let crew: FakeGitHub;
 let squad: FakeGitHub;
@@ -88,5 +88,28 @@ describe("a team in a group", () => {
     expect(squad.last(2)).toBe("Hal via chat: OK");
     await hook(press(person(313, "Ivy")));
     expect(tg.of("answerCallbackQuery").at(-1)?.text).toBe("#2 was already answered by Hal via chat");
+  });
+
+  it("/working and 🛠 Working show the claims in the group and in the topic", async () => {
+    crew.add({ number: 7, state_label: "in development" });
+    await claim(7, "dev1", "developer", Date.now(), "crew");
+    const command = (chat: number, text: string, topic?: number) => {
+      const u = reply(chat, person(302, "Dan", "dan"), 0, text, topic);
+      delete (u.message as Partial<typeof u.message>).reply_to_message;
+      return u;
+    };
+    await hook(command(-100902, "/working"));
+    const g = tg.sent("sendRichMessage").at(-1);
+    expect(g).toMatchObject({ chat_id: "-100902" });
+    expect(g?.rich_message.html).toContain("<tr><td>7</td><td>in development</td><td>dev1</td>");
+    await hook(command(-100903, "/working", 4));
+    const t = tg.sent("sendRichMessage").at(-1);
+    expect(t).toMatchObject({ chat_id: "-100903", message_thread_id: 4 });
+    expect(t?.rich_message.html).toMatch(/^<p>💤 Nothing is being worked on<\/p>/);
+    await hook({
+      update_id: ++uid,
+      callback_query: { id: `q${uid}`, from: person(310, "Fay"), data: "W:0", message: { message_id: t?.id, message_thread_id: 4, chat: { id: -100903 } } },
+    });
+    expect(tg.of("editMessageText").at(-1)).toMatchObject({ message_id: t?.id });
   });
 });

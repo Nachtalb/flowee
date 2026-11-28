@@ -3,10 +3,11 @@ import { runDurableObjectAlarm } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { richHtml } from "../src/adapters/chat-telegram";
 import { texts as textsOf } from "../src/config/registry";
+import { SLOT } from "../src/core/repos";
 import { nav as navV, newBar as newBarV, okRow as okRowV } from "../src/envoy/render";
 import workspaces from "./workspaces.json";
 import type { FakeGitHub, FakePaste, FakeTelegram } from "./fake";
-import { CARD_Q, CARD_TEST, call, hook, inFlow, setup, stub, wipe } from "./helpers";
+import { CARD_Q, CARD_TEST, call, claim, hook, inFlow, setup, stub, wipe } from "./helpers";
 
 const nav = (...a: Parameters<typeof navV>) => richHtml(navV(...a));
 const newBar = () => richHtml(newBarV());
@@ -14,11 +15,13 @@ const okRow = () => richHtml(okRowV());
 const WELCOME = textsOf(workspaces.workspaces[0] as never).welcome.split("\n").filter((l) => l.trim()).join("\n");
 
 let gh: FakeGitHub;
+let app: FakeGitHub;
+let lib: FakeGitHub;
 let tg: FakeTelegram;
 let paste: FakePaste;
 let uid = 1;
 beforeEach(async () => {
-  ({ gh, tg, paste } = setup());
+  ({ gh, app, lib, tg, paste } = setup());
   await wipe();
 });
 afterEach(() => void vi.useRealTimers());
@@ -118,6 +121,7 @@ describe("cards and notes (12-18, 20, 47)", () => {
         { command: "todo", description: "1 open items" },
         { command: "postponed", description: "0 postponed tickets" },
         { command: "new", description: "new ticket" },
+        { command: "working", description: "being worked on" },
       ],
       scope: { type: "chat", chat_id: "100000001" },
     });
@@ -158,7 +162,7 @@ describe("the bar (21-28)", () => {
     expect(html(c)).toContain("<details open><summary>Details</summary><p><b>Changed:</b></p><p>Lessons load faster</p>");
     expect(html(b)).toBe(nav(1, 1));
     expect(html(b)).toBe(
-      '<tg-button-row align="center"><tg-button type="callback_data" data="t">➕ New ticket</tg-button></tg-button-row><tg-button-row align="center"><tg-button type="callback_data" data="p">◀ Prev</tg-button><tg-button type="callback_data" data="k">✅ OK</tg-button><tg-button type="callback_data" data="s">⏭ Skip</tg-button><tg-button type="callback_data" data="L:0">📋 List</tg-button><tg-button type="callback_data" data="n">▶ Next</tg-button></tg-button-row>',
+      '<tg-button-row align="center"><tg-button type="callback_data" data="t">➕ New ticket</tg-button><tg-button type="callback_data" data="W:0">🛠 Working</tg-button></tg-button-row><tg-button-row align="center"><tg-button type="callback_data" data="p">◀ Prev</tg-button><tg-button type="callback_data" data="k">✅ OK</tg-button><tg-button type="callback_data" data="s">⏭ Skip</tg-button><tg-button type="callback_data" data="L:0">📋 List</tg-button><tg-button type="callback_data" data="n">▶ Next</tg-button></tg-button-row>',
     );
     expect(b.reply_parameters).toEqual({ message_id: c.id, allow_sending_without_reply: true });
     await hook(msg("/start"));
@@ -246,6 +250,56 @@ describe("the bar (21-28)", () => {
     expect(html(rich().at(-2) as never)).toContain("#9</a>");
     await hook(press("b", list.id));
     expect(html(tg.of("editMessageText").at(-1) as never)).toBe(nav(9, 9));
+  });
+
+  it("🛠 Working and /working: the claims, oldest first, Open links, paging, « Back; none (55, 56)", async () => {
+    const back = '<tg-button-row align="center"><tg-button type="callback_data" data="b">« Back</tg-button></tg-button-row>';
+    await hook(msg("/working"));
+    const [view] = rich();
+    expect(html(view)).toBe(`<p>💤 Nothing is being worked on</p>${back}`);
+    const t0 = Date.now();
+    for (let n = 1; n <= 9; n++) {
+      gh.add({ number: n, state_label: "in development" });
+      await claim(n, n % 2 ? "dev1" : "dev2", "developer", t0 - (20 - n) * 60e3);
+    }
+    // a claim on a ticket that is no longer open is not shown
+    await claim(10, "dev1", "developer", t0 - 3600e3);
+    // the open tickets as the envoy last read them: the cron's listing
+    await inFlow((f) => f.cron());
+    tg.calls = [];
+    await hook(press("W:0", view.id));
+    const [p1] = tg.of("editMessageText");
+    expect(p1.message_id).toBe(view.id);
+    expect(html(p1).startsWith("<p><b>🛠 9 being worked on</b></p><table bordered striped compact><tr><th>#</th><th>State</th><th>Agent</th><th>For</th><th>Title</th>")).toBe(true);
+    expect(html(p1)).toContain(`<tr><td>1</td><td>in development</td><td>dev1</td><td>19 min</td><td>Ticket 1</td><td><tg-button type="url" url="${ISSUE(1)}">Open</tg-button></td></tr>`);
+    expect(html(p1)).toContain('<tg-button type="disabled">1/2</tg-button>');
+    expect(html(p1)).not.toContain("<td>9</td>");
+    await hook(press("W:1", view.id));
+    expect(html(tg.of("editMessageText").at(-1) as never)).toContain("<td>9</td><td>in development</td><td>dev1</td><td>11 min</td>");
+    // a stale page shows the current data
+    await inFlow((f) => f.sql.exec("DELETE FROM claims WHERE n > 2"));
+    await hook(press("W:1", view.id));
+    const stale = html(tg.of("editMessageText").at(-1) as never);
+    expect(stale.startsWith("<p><b>🛠 2 being worked on</b></p>")).toBe(true);
+    expect(stale).not.toContain("1/");
+    await hook(press("b", view.id));
+    expect(html(tg.of("editMessageText").at(-1) as never)).toBe(nav(undefined, 0));
+    await inFlow((f) => f.sql.exec("DELETE FROM claims"));
+    await hook(press("W:0", view.id));
+    expect(html(tg.of("editMessageText").at(-1) as never)).toBe(`<p>💤 Nothing is being worked on</p>${back}`);
+  });
+
+  it("🛠 Working over several repositories shows alias#n (56)", async () => {
+    await wipe("multi");
+    app.add({ number: 3, state_label: "in development" });
+    lib.add({ number: 3, state_label: "ready" });
+    await claim(3, "dev1", "developer", Date.now(), "multi");
+    await claim(SLOT + 3, "tester", "tester", Date.now(), "multi");
+    await hook({ update_id: uid++, message: { message_id: 70100, from: { id: 777 }, chat: { id: 777, type: "private" }, date: 1, text: "/working" } });
+    const v = html(rich().at(-1) as never);
+    expect(v).toContain("<p><b>🛠 2 being worked on</b></p>");
+    expect(v).toContain("<tr><td>app#3</td><td>in development</td><td>dev1</td>");
+    expect(v).toContain("<tr><td>lib#3</td><td>ready</td><td>tester</td>");
   });
 });
 
@@ -552,6 +606,7 @@ describe("commands, digest, old interface (1-11, 33, 48, 49, 52)", () => {
         { command: "todo", description: "open items" },
         { command: "postponed", description: "postponed tickets" },
         { command: "new", description: "new ticket" },
+        { command: "working", description: "being worked on" },
       ],
     });
     const photo = tg.of("setMyProfilePhoto")[0];

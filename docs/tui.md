@@ -73,7 +73,8 @@ webhooks off or back on); `!` lists all notices. Below 100 columns the inbox goe
 | `Esc` | Leave the editor (the draft stays, one per ticket) or close a window |
 | `/` | Search the open items |
 | `P` | Postponed tickets |
-| `:` | A command: `todo`, `postponed`, `stats`, `new`, `start`, `search words` |
+| `W` | What is being worked on: the tickets the agents claim (`[` `]` page, `b` back) |
+| `:` | A command: `todo`, `postponed`, `working`, `stats`, `new`, `start`, `search words` |
 | `Tab` / `Shift+Tab` | Inbox, card, editor |
 | `↑` `↓` `j` `k` | Move in the inbox; move between the buttons, links and folds of the card |
 | `Enter` / `Space` | Open the selected item; press the selected button; open or close a fold |

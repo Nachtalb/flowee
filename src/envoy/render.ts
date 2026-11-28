@@ -185,7 +185,7 @@ export function nav(current: number | undefined, left: number): View {
   const v: View = [];
   if (left === 0) v.push({ html: "<p>✨ Inbox empty</p>" });
   else if (current === undefined) v.push({ html: `<p>${left} open</p>` });
-  v.push(row(btn("➕ New ticket", "t")));
+  v.push(row(btn("➕ New ticket", "t"), btn("🛠 Working", "W:0")));
   const b = [btn("◀ Prev", "p")];
   if (current !== undefined && left > 0) b.push(btn("✅ OK", "k"), btn("⏭ Skip", "s"));
   b.push(btn("📋 List", "L:0"));
@@ -233,6 +233,26 @@ export function postponed(rows: Item[], total: number, page: number, pages: numb
     { html: `<p><b>💤 ${total} postponed</b></p>` },
     rows.length ? table(rows, "q", now) : { html: "<p>Nothing postponed</p>" },
     listButtons("P", page, pages, false),
+  ];
+}
+
+/** A ticket an agent claims, as the 🛠 Working table shows it. */
+export type Claimed = { label: string; url: string; state: string; agent: string; since: number; title: string };
+
+export function working(rows: Claimed[], total: number, page: number, pages: number, now: number): View {
+  if (!total) return [{ html: "<p>💤 Nothing is being worked on</p>" }, listButtons("W", 0, 1, false)];
+  return [
+    { html: `<p><b>🛠 ${total} being worked on</b></p>` },
+    {
+      table: {
+        head: ["#", "State", "Agent", "For", "Title", ""],
+        rows: rows.map((c) => ({
+          cells: [c.label.replace(/^#/, ""), esc(c.state), esc(c.agent), waited(c.since, now), esc(cut(c.title, 40))],
+          buttons: [linkBtn("Open", c.url)],
+        })),
+      },
+    },
+    listButtons("W", page, pages, false),
   ];
 }
 

@@ -50,7 +50,7 @@ describe("one person", () => {
     const card = c.c.replyTarget();
     expect(card?.reply).toBe("Your answer…");
     expect(plainText(card?.view)).toContain("Blue or green?");
-    expect(c.c.bar() && c.c.buttons(c.c.bar()!).map((b) => b.label)).toEqual(["➕ New ticket", "◀ Prev", "✅ OK", "⏭ Skip", "📋 List", "▶ Next"]);
+    expect(c.c.bar() && c.c.buttons(c.c.bar()!).map((b) => b.label)).toEqual(["➕ New ticket", "🛠 Working", "◀ Prev", "✅ OK", "⏭ Skip", "📋 List", "▶ Next"]);
     await c.type("Green.");
     expect(c.c.said().at(-1)).toMatchObject({ by: "Ann", said: "Green.", reaction: "✍" });
     await c.press("▶ Next");

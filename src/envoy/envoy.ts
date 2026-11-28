@@ -32,6 +32,7 @@ import {
   todoHeader,
   visit,
   waited,
+  working,
 } from "./render";
 
 const MAX_DOWNLOAD = 20 * 1024 * 1024;
@@ -61,19 +62,20 @@ export const COMMANDS: Command[] = [
   { command: "todo", description: "open items" },
   { command: "postponed", description: "postponed tickets" },
   { command: "new", description: "new ticket" },
+  { command: "working", description: "being worked on" },
 ];
 /** A workspace's own bot: no inline mode, no bot management, joins groups, privacy mode on (docs/telegram.md). */
 export const OWN_BOT = { readAllGroupMessages: false, canJoinGroups: true, topicsInPrivate: false, inline: false, manageBots: false };
 // Telegram's command shape: commands not Flowee's (another bot's, unknown names) are never text
 const COMMAND = /^\/\w{1,32}(@\w+)?(\s|$)/;
-const NAMES = ["start", "todo", "postponed", "new", "next", "prev", "skip", "stats", "help", "search"];
+const NAMES = ["start", "todo", "postponed", "new", "next", "prev", "skip", "stats", "help", "search", "working"];
 const SEARCH_USAGE = "Usage: /search words to find";
 
 type Row = { n: number; comment_id: number | null; card: string; title: string; url: string; status: string; ts: number };
 type Toast = string | undefined;
 type Button =
   | { b: "p" | "s" | "n" | "b" | "f" | "k" | "t" | "F" | "X" }
-  | { b: "L" | "S" | "P"; page: number }
+  | { b: "L" | "S" | "P" | "W"; page: number }
   | { b: "o" | "q"; n: number };
 
 const toItem = (r: Row, label: (n: number) => string, postponedItem = false): Item => ({
@@ -93,7 +95,7 @@ const html = (h: string): View => [{ html: h }];
 export function parseButton(data: string): Button | undefined {
   if (data === "next") return { b: "n" };
   if (["p", "s", "n", "b", "f", "k", "t", "F", "X"].includes(data)) return { b: data as "p" };
-  let m = /^([LSPi]):(\d+)$/.exec(data);
+  let m = /^([LSPWi]):(\d+)$/.exec(data);
   if (m) return { b: (m[1] === "i" ? "L" : m[1]) as "L", page: Number(m[2]) };
   m = /^([oqml]):(\d+):(\d+)$/.exec(data);
   if (m) return { b: m[1] === "q" ? "q" : "o", n: Number(m[2]) };
@@ -287,6 +289,18 @@ export class Envoy implements Inbox {
     const all = this.postponedItems();
     const [q, pages, a, b] = page(all.length, p);
     return postponed(all.slice(a, b), all.length, q, pages, this.now());
+  }
+
+  /** The claimed tickets, oldest claim first; a claim on a ticket no longer open is not shown. */
+  private async workingView(p: number) {
+    const f = this.f;
+    const issues = new Map((await f.events.openIssues()).map((i) => [i.n, i]));
+    const all = this.rows<{ n: number; instance: string; since: number }>("SELECT n, instance, since FROM claims ORDER BY since, n").flatMap((c) => {
+      const i = issues.get(c.n);
+      return i ? [{ label: f.label(c.n), url: i.url, state: f.stateOrNull(i) ?? "?", agent: c.instance, since: c.since, title: i.title }] : [];
+    });
+    const [q, pages, a, b] = page(all.length, p);
+    return working(all.slice(a, b), all.length, q, pages, this.now());
   }
 
   private resultsView(p: number) {
@@ -548,6 +562,9 @@ export class Envoy implements Inbox {
       case "postponed":
         await this.postNav(this.postponedView(0));
         break;
+      case "working":
+        await this.postNav(await this.workingView(0));
+        break;
       case "search":
         toast = await this.showResults(args);
         break;
@@ -621,7 +638,9 @@ export class Envoy implements Inbox {
               ? this.resultsView(button.page)
               : button.b === "P"
                 ? this.postponedView(button.page)
-                : this.navView();
+                : button.b === "W"
+                  ? await this.workingView(button.page)
+                  : this.navView();
         await this.chat.editView(this.at, pressed, view);
         if (button.b === "S") this.set(KV.results, pressed);
         else if (num(this.get(KV.results)) === pressed) this.del(KV.results);

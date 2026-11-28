@@ -129,7 +129,7 @@ export class Editor {
 /** The key each of the envoy's buttons answers to, shown on the bar. */
 export function hotkey(b: Button): string | undefined {
   const d = b.data ?? "";
-  if (/^[LSP]:\d+$/.test(d)) return b.label.startsWith("◀") ? "[" : b.label.startsWith("▶") ? "]" : d.startsWith("L") ? "l" : undefined;
+  if (/^[LSPW]:\d+$/.test(d)) return b.label.startsWith("◀") ? "[" : b.label.startsWith("▶") ? "]" : d.startsWith("L") ? "l" : d.startsWith("W") ? "W" : undefined;
   return ({ t: "t", p: "p", k: "o", s: "s", n: "n", b: "b", f: "/", F: "f", X: "x" } as Record<string, string>)[d];
 }
 
@@ -151,7 +151,8 @@ export const HELP: [string, string][] = [
   ["Esc", "Leave the editor (the draft stays) or close a window"],
   ["/", "Search the open items"],
   ["P", "Postponed tickets"],
-  [":", "A command: todo, postponed, stats, new, search words, start"],
+  ["W", "What is being worked on"],
+  [":", "A command: todo, postponed, working, stats, new, search words, start"],
   ["Tab  Shift+Tab", "Move between the inbox, the card and the editor"],
   ["↑ ↓  j k", "Move in the inbox; move between buttons on the card"],
   ["Enter  Space", "Open the selected item; press the selected button; open or close a fold"],
@@ -340,9 +341,11 @@ export class App {
         case "/":
           return this.prompt("🔎 Search", "Words to find; all must match", (v) => v.trim() && this.command(`/search ${v.trim()}`));
         case ":":
-          return this.prompt("Command", "todo · postponed · stats · new · start · search words", (v) => v.trim() && this.command(`/${v.trim().replace(/^\//, "")}`));
+          return this.prompt("Command", "todo · postponed · working · stats · new · start · search words", (v) => v.trim() && this.command(`/${v.trim().replace(/^\//, "")}`));
         case "P":
           return this.command("/postponed");
+        case "W":
+          return this.command("/working");
         case "r":
           if (this.ws) this.kick(this.ws);
           return this.say("Fetching…");

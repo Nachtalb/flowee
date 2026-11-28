@@ -66,7 +66,7 @@ A frame is exactly one of:
 | Frame | Meaning |
 | --- | --- |
 | `press: {data, message}` | A button with `data` was pressed on message `message`. |
-| `text: {text, replyTo?}` | Typed text. `replyTo` the message it answers (the card being worked on, a prompt): without it, text goes to the card on screen as on Telegram. A text starting with `/` is a command (`/start`, `/todo`, `/postponed`, `/new`, `/next`, `/prev`, `/skip`, `/stats`, `/search words`). |
+| `text: {text, replyTo?}` | Typed text. `replyTo` the message it answers (the card being worked on, a prompt): without it, text goes to the card on screen as on Telegram. A text starting with `/` is a command (`/start`, `/todo`, `/postponed`, `/working`, `/new`, `/next`, `/prev`, `/skip`, `/stats`, `/search words`). |
 | `file: {name, data, caption?, replyTo?}` | A file, `data` base64, at most 20 MB. It answers like a photo or document sent on Telegram: uploaded to the workspace's file store, linked in the answer. |
 
 The answer:
