@@ -27,7 +27,7 @@ Names used below:
 | 4 | `/start` and `/help`: clear the menu mark, then straight to work: the current item (or the first open one) as a card with the bar under it; nothing open: the bar alone. |
 | 5 | `/todo`: the bar at the bottom becomes page 1 of the list (row 27). |
 | 6 | `/postponed`: the bar becomes page 1 of the postponed table (row 31). |
-| 7 | `/new`: the ➕ prompt and the File/Cancel bar (row 43). |
+| 7 | `/new`: the ➕ prompt; the File/Cancel bar after the first part (row 43). |
 | 55 | `/working`: the bar at the bottom becomes page 1 of the 🛠 Working table (row 56). |
 | 8 | `/next`, `/prev`: as ▶ Next / ◀ Prev; `/skip` as a reply to a card skips that card, else the current one. |
 | 9 | `/stats`: `📋 N open · ✅ M answered today` and, with an open item, `\n⏳ oldest: #n (age)`. |
@@ -85,7 +85,7 @@ Names used below:
 
 | # | Behaviour |
 |---|---|
-| 43 | ➕ New ticket: prompt `<p>➕ New ticket: send text and files, then press 📨 File ticket</p>` (forced reply `What should be built or fixed…`), bar `✖ Cancel` `📨 File ticket`; every message that answers no card is added (`✍`); opening a card before writing anything ends it. |
+| 43 | ➕ New ticket: the bar is deleted and one message is sent, the prompt `<p>➕ New ticket: send text and files, then press 📨 File ticket</p>` (forced reply `What should be built or fixed…`, a reply to nothing); every message that answers no card is added (`✍`), and after each the bar `✖ Cancel` `📨 File ticket`, a reply to nothing and tied to no ticket, so a reply to it is added too; opening a card before writing anything ends it. |
 | 44 | 📨 File ticket: `Nothing written yet`; status `⏳ Filing your ticket…` turns into `🆕 #n filed for the Board` or `⚠️ Ticket not filed: {e}. Your text is kept: ➕ New ticket, then 📨 File ticket.`; title = first line, cut at a word after 80 chars + `…` (`texts.untitled` when empty); body `texts.filedBody` + the owner's words quoted; the words are recorded as the owner's answer. |
 | 45 | A reply to the filed note adds to that ticket (`👀`, then `👍`/`👎`). |
 | 46 | ✖ Cancel: `New ticket dropped`. |

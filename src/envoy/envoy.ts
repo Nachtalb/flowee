@@ -347,11 +347,11 @@ export class Envoy implements Inbox {
     if (this.openCount()) await this.postNav(this.navView()).catch((e) => console.warn("bar", e));
   }
 
-  /** Replaces the bar with a new one at the bottom, as a reply to the current card. */
+  /** Replaces the bar with a new one at the bottom, as a reply to the current card; while drafting, tied to none. */
   private async postNav(view: View) {
     await this.deleteTracked(KV.nav);
     this.del(KV.results);
-    const c = this.current();
+    const c = this.get(KV.newDraft) === undefined ? this.current() : undefined;
     const cur = c !== undefined && this.item(c) ? c : undefined;
     const cardId = cur !== undefined ? num(this.get(KV.card)) : undefined;
     const id = await this.chat.view(this.at, view, cardId ? { replyTo: cardId } : {});
@@ -793,9 +793,10 @@ export class Envoy implements Inbox {
 
   private async askNew(): Promise<Toast> {
     await this.deleteTracked(KV.new);
+    // one message: Telegram drops a forced reply once a later message arrives; the bar comes with the first part
+    await this.deleteTracked(KV.nav);
     if (this.get(KV.newDraft) === undefined) this.set(KV.newDraft, "");
     this.set(KV.new, await this.forceReply("<p>➕ New ticket: send text and files, then press 📨 File ticket</p>", "What should be built or fixed…"));
-    await this.postNav(newBar());
     return undefined;
   }
 

@@ -471,10 +471,10 @@ describe("answers (34-42)", () => {
 describe("new ticket (7, 43-46)", () => {
   it("➕ asks, collects, files and records his words; a reply to the note adds", async () => {
     await hook(press("t"));
-    const [prompt, bar] = rich();
+    const [prompt] = rich();
+    expect(rich()).toHaveLength(1);
     expect(html(prompt)).toBe("<p>➕ New ticket: send text and files, then press 📨 File ticket</p>");
     expect(prompt.reply_markup).toEqual({ force_reply: true, input_field_placeholder: "What should be built or fixed…" });
-    expect(html(bar)).toBe(newBar());
     await hook(msg("Dark mode is too dark\nThe text is unreadable."));
     expect(reactions()).toEqual(["✍"]);
     expect(html(rich().at(-1) as never)).toBe(newBar());
@@ -502,6 +502,35 @@ describe("new ticket (7, 43-46)", () => {
     await hook(press("X"));
     expect(toasts().at(-1)).toBe("New ticket dropped");
     expect(html(rich().at(-1) as never)).toBe(nav(undefined, 0));
+  });
+
+  it("with a card on screen ➕ and /new send one prompt, tied to nothing; a reply to the draft bar adds to the draft", async () => {
+    await escalated();
+    const { card, bar } = await start();
+    const deleted: unknown[] = [];
+    for (const ask of [press("t"), msg("/new")]) {
+      tg.calls = [];
+      await hook(ask);
+      deleted.push(...tg.of("deleteMessage").map((d) => d.message_id));
+      expect(rich()).toHaveLength(1);
+      expect(rich()[0].reply_markup).toEqual({ force_reply: true, input_field_placeholder: "What should be built or fixed…" });
+      expect(rich()[0].reply_parameters).toBeUndefined();
+    }
+    expect(deleted).toContain(bar);
+    const prompt = rich()[0].id as number;
+    tg.calls = [];
+    await hook(msg("Export is slow", prompt));
+    expect(reactions()).toEqual(["✍"]);
+    const draftBar = rich().at(-1) as Record<string, any>;
+    expect(html(draftBar)).toBe(newBar());
+    expect(draftBar.reply_parameters).toBeUndefined();
+    await hook(msg("Also on mobile.", draftBar.id));
+    expect(reactions()).toEqual(["✍", "✍"]);
+    expect(gh.issues.get(1)?.comments.some((c) => c.body.startsWith("Ann:"))).toBe(false);
+    await hook(press("F"));
+    expect(gh.last(2)).toBe("Ann: Export is slow\n\nAlso on mobile.");
+    const back = rich().filter((m) => /data="t"/.test(html(m))).at(-1) as Record<string, any>;
+    expect(back.reply_parameters?.message_id).toBe(card);
   });
 
   it("command-shaped messages do not touch the draft; slash text does (3)", async () => {
