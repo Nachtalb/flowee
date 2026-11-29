@@ -249,6 +249,12 @@ describe("bun run validate", () => {
     expect(problems({ flowee: 1, workspaces: [dm("a", "acme/a", 11), dm("b", "acme/b", 12), dm("c", "acme/c", 13)] })).toEqual([]);
     expect(problems({ flowee: 1, workspaces: [dm("a", "acme/a"), dm("b", "acme/b")] })).toEqual(["$.workspaces[1].chat: another workspace is bound to the same chat and topic."]);
     expect(problems({ flowee: 1, workspaces: [dm("a", "acme/a", 11), dm("b", "acme/b", 11)] })).toEqual(["$.workspaces[1].chat: another workspace is bound to the same chat and topic."]);
+    // a managed instance's document: the instance threads them first; groups and given topics still clash
+    const instance = { bot: { token: "BOT", webhookSecret: "HOOK" }, publicUrl: "https://flowee.example.workers.dev", owner: "1" };
+    expect(problems({ flowee: 1, instance, workspaces: [dm("a", "acme/a"), dm("b", "acme/b"), dm("c", "acme/c")] })).toEqual([]);
+    expect(problems({ flowee: 1, instance, workspaces: [dm("a", "acme/a", 11), dm("b", "acme/b", 11)] })).toEqual(["$.workspaces[1].chat: another workspace is bound to the same chat and topic."]);
+    const group = (id: string, repo: string) => ({ ...dm(id, repo), chat: { ...chat, chatId: "-100" } });
+    expect(problems({ flowee: 1, instance, workspaces: [group("a", "acme/a"), group("b", "acme/b")] })).toEqual(["$.workspaces[1].chat: another workspace is bound to the same chat and topic."]);
   });
 });
 

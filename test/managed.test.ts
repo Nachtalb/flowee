@@ -1830,6 +1830,23 @@ describe("several workspaces in one private chat, each in its own thread", () =>
     expect((await admin("GET", "/admin/workspaces/app")).body.workspace.chat.topicId).toBe(topic.app);
   });
 
+  it("an instance document with two workspaces on the same private chat starts, each seeded into its own thread", async () => {
+    cfg = { ...CFG, workspaces: [ws("app", "acme/app", "App"), ws("widget", "acme/widget")] };
+    const app1 = (await admin("GET", "/admin/workspaces/app")).body.workspace.chat.topicId;
+    const widget1 = (await admin("GET", "/admin/workspaces/widget")).body.workspace.chat.topicId;
+    expect(tg.of("createForumTopic")).toEqual([
+      { chat_id: "100", name: "App" },
+      { chat_id: "100", name: "widget" },
+    ]);
+    expect(app1).toBeGreaterThan(0);
+    expect(widget1).toBeGreaterThan(0);
+    expect(app1).not.toBe(widget1);
+    // later requests open no new thread
+    tg.calls = [];
+    await admin("GET", "/admin/workspaces/app");
+    expect(tg.of("createForumTopic")).toEqual([]);
+  });
+
   it("a Telegram that refuses the thread: the workspace keeps the whole private chat, and the setup says so", async () => {
     tg.refuse.createForumTopic = "Bad Request: the chat is not a forum";
     const r = await bind("app", "acme/app");

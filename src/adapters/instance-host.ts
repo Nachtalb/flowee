@@ -90,7 +90,7 @@ export class InstanceHost implements InstanceApi {
     await this.unlock();
     const mark = hex(await sha256(JSON.stringify(doc.workspaces)));
     if (this.kv("seeded") !== mark) {
-      for (const w of doc.workspaces) {
+      for (const w of structuredClone(doc.workspaces)) {
         await this.thread(w);
         this.registry.import(w, this.registry.owner(w.id) || this.cfg.owner);
         await this.push(w.id);

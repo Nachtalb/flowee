@@ -92,7 +92,7 @@ export class StaticRegistry implements WorkspaceRegistry {
   }
   importAll(doc: unknown) {
     const d = (doc as { workspaces?: unknown }).workspaces === undefined ? { flowee: VERSION, workspaces: [doc] } : doc;
-    const errs = validateInstance(d);
+    const errs = validateInstance(d, false);
     if (errs.length) throw invalid(errs);
     this.docs = new Map((d as InstanceDoc).workspaces.map((w) => [w.id, clone(w)]));
     this.index();

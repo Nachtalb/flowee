@@ -394,8 +394,12 @@ export function repoClashes(others: WorkspaceDoc[], doc: WorkspaceDoc): string[]
   });
 }
 
-/** Every problem of an instance document (all workspaces); ids, chat bindings and repositories must be unique. */
-export function validateInstance(doc: unknown): string[] {
+/**
+ * Every problem of an instance document (all workspaces); ids, chat bindings and repositories must be unique. With
+ * `threads` (a managed instance's document), workspaces on a private chat with the instance bot and no topic do not
+ * clash: the instance gives each its own thread there before binding it.
+ */
+export function validateInstance(doc: unknown, threads = kind(doc) === "object" && "instance" in (doc as object)): string[] {
   const d = doc as InstanceDoc;
   if (kind(d) !== "object" || d.flowee !== 1 || !Array.isArray(d.workspaces)) return ["$: must be {\"flowee\": 1, \"workspaces\": [...]}."];
   const top = check(INSTANCE, d);
@@ -406,7 +410,8 @@ export function validateInstance(doc: unknown): string[] {
   d.workspaces.forEach((w, i) => {
     if (ids.has(w.id)) errs.push(`$.workspaces[${i}].id: '${w.id}' is used twice.`);
     ids.add(w.id);
-    const c = w.chat && `${w.chat.chatId}/${w.chat.topicId ?? ""}`;
+    const threaded = threads && w.chat && !w.chat.managed && w.chat.topicId === undefined && /^\d+$/.test(w.chat.chatId);
+    const c = w.chat && !threaded && `${w.chat.chatId}/${w.chat.topicId ?? ""}`;
     if (c && chats.has(c)) errs.push(`$.workspaces[${i}].chat: another workspace is bound to the same chat and topic.`);
     if (c) chats.add(c);
   });
