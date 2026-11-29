@@ -7,6 +7,7 @@ import { FLOW, rawFlow } from "../config/presets";
 import { digestOf, StoredRegistry } from "../config/registry";
 import { extensionProblems, repoClashes, repoIdent, repoList, secretNames, validate } from "../config/schema";
 import { Fail } from "../core/errors";
+import { type Action, kindsOf, may } from "../core/rights";
 import { list } from "../core/chart";
 import { type FeaturesDoc, featuresOf } from "../core/features";
 import { hex, same, sha256 } from "../core/text";
@@ -163,10 +164,11 @@ export class InstanceHost implements InstanceApi {
     const flow = this.flowInfo();
     const botOf = (id: string) => this.kv(`bot:${id}`);
     const tuiOf = (user: string) => (user.startsWith("tui:") ? user.slice(4) : undefined);
+    const rights = { owner: cfg.owner, creators: cfg.creators, tui: cfg.tui };
     const host: ManageHost = {
       ownBots: !person,
       terminal: !!person,
-      manages: (user, d) => !!tuiOf(user) && !!d.tui?.people.some((p) => p.key === tuiOf(user) && p.role === "manager"),
+      may: (user, action, d) => may(kindsOf(user, rights, d && { doc: d, creator: reg.owner(d.id) }), action),
       async addPerson(id, role) {
         const doc = structuredClone(reg.get(id) as WorkspaceDoc);
         const people = doc.tui?.people ?? [];
@@ -200,7 +202,8 @@ export class InstanceHost implements InstanceApi {
         const inv = raw ? (JSON.parse(raw) as { ws: string; by: string; ts: number }) : undefined;
         const doc = inv && inv.ts > Date.now() - TTL ? reg.get(inv.ws) : undefined;
         // someone who manages it already (the inviter pressing their own link) leaves it for the one it is meant for
-        if (doc && (reg.owner(doc.id) === user || doc.managers?.includes(user))) return { id: doc.id, already: true };
+        if (doc && host.may(user, "open", doc)) return { id: doc.id, already: true };
+        if (!host.may(user, "redeem", doc)) return undefined;
         self.store.exec("DELETE FROM kv WHERE k = ?", k);
         if (!inv || !doc) return undefined;
         await host.setManagers?.(doc.id, [...(doc.managers ?? []), user]);
@@ -255,13 +258,11 @@ export class InstanceHost implements InstanceApi {
       setLive: (user, id) => self.setKv(`live:${user}`, String(id)),
       expectImport: (user, on) => (on ? self.setKv(`import:${user}`, String(Date.now())) : void self.store.exec("DELETE FROM kv WHERE k = ?", `import:${user}`)),
       refusal(user, replacing) {
-        const t = tuiOf(user);
-        const creators = [...(cfg.creators ?? [cfg.owner]), ...(cfg.tui?.people ?? []).filter((p) => p.role === "manager").map((p) => `tui:${p.key}`)];
-        if (t && !replacing && !creators.includes(user)) return "Only the people this instance allows may set up workspaces; ask its owner.";
-        // a manager the creator named may change the workspace without being allowed to create any
-        if (!replacing && !creators.includes(user) && user !== cfg.owner) return "Only the people this instance allows may set up workspaces; ask its owner.";
+        // a manager may change the workspace without being allowed to create any
+        if (replacing) return null;
+        if (!host.may(user, "setup")) return "Only the people this instance allows may set up workspaces; ask its owner.";
         const max = cfg.limits?.workspacesPerUser ?? 5;
-        if (!replacing && reg.ownedBy(user).length >= max) return `You have ${max} workspaces, the most this instance allows; delete one first.`;
+        if (reg.ownedBy(user).length >= max) return `You have ${max} workspaces, the most this instance allows; delete one first.`;
         return null;
       },
       freeId(base) {
@@ -374,9 +375,8 @@ export class InstanceHost implements InstanceApi {
         d.bindCode = doc.id;
         return d;
       },
-      // the creator's workspaces, and those whose document names the user among its managers
-      owned: (user) =>
-        [...new Set([...reg.ownedBy(user), ...reg.list().filter((d) => d.managers?.includes(user) || (!!tuiOf(user) && d.tui?.people.some((p) => p.key === tuiOf(user) && p.role === "manager"))).map((d) => d.id)])].flatMap((id) => reg.get(id) ?? []),
+      // the workspaces whose menu the user may open: set up by them, or naming them a manager
+      owned: (user) => [...new Set([...reg.ownedBy(user), ...reg.list().map((d) => d.id)])].flatMap((id) => reg.get(id) ?? []).filter((d) => host.may(user, "open", d)),
       doc: (id) => reg.get(id),
       owner: (id) => reg.owner(id),
       paused: (id) => reg.paused(id),
@@ -486,8 +486,11 @@ export class InstanceHost implements InstanceApi {
   async tuiSeat(doc: InstanceDoc, digest: string): Promise<{ name: string; role: "manager" | "member" } | null> {
     await this.ready(doc);
     const p = this.cfg.tui?.people.find((x) => x.key === digest);
-    if (p) return { name: p.name ?? p.id, role: p.role ?? "member" };
     const m = this.registry.people(digest).find((x) => x.person.role === "manager");
+    const kinds = kindsOf(`tui:${digest}`, this.cfg);
+    if (m) kinds.add("termManager");
+    if (!may(kinds, "seat")) return null;
+    if (p) return { name: p.name ?? p.id, role: p.role ?? "member" };
     return m ? { name: m.person.name ?? m.person.id, role: "member" } : null;
   }
 
@@ -749,6 +752,17 @@ export class InstanceHost implements InstanceApi {
     const ok = (b: Record<string, unknown>) => ({ status: 200, body: { ok: true, ...b } });
     const bad = (status: number, error: string, message: string) => ({ status, body: { ok: false, error, message } });
     const pp = /^\/admin\/workspaces\/([a-z0-9-]+)\/people(?:\/([a-z0-9-]+))?$/.exec(path);
+    const key = /^\/admin\/workspaces\/([a-z0-9-]+)\/key$/.exec(path);
+    // the token is checked by the router; what it may is the rights table's
+    const action = ((): Action | undefined => {
+      if (pp) return "people";
+      if (key || m?.[2]) return "secrets";
+      if (!m) return undefined;
+      if (method === "GET") return "export";
+      if (method === "DELETE") return "delete";
+      return m[1] && reg.get(m[1]) ? "import" : "setup";
+    })();
+    if (action && !may(["admin"], action)) return bad(403, "forbidden", "The admin token may not do this.");
     if (pp) {
       // the terminal's people: a new one's key is answered once; the document keeps its digest only
       const [, wid, pid] = pp;
@@ -787,7 +801,6 @@ export class InstanceHost implements InstanceApi {
       }
       return bad(405, "bad_request", "POST adds a person, DELETE …/people/<person> removes one.");
     }
-    const key = /^\/admin\/workspaces\/([a-z0-9-]+)\/key$/.exec(path);
     if (key) {
       if (!reg.get(key[1])) return bad(404, "not_found", `There is no workspace '${key[1]}'.`);
       if (method !== "POST") return bad(405, "bad_request", "POST makes a new project key.");

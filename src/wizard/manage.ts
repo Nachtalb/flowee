@@ -1,7 +1,8 @@
 // The management menu (/workspaces), the welcome, export and import in the chat, chat-agnostic like the wizard it
-// opens for edits and imports, and shown in the same living message. Buttons carry `m:` data; everything is limited
-// to the workspaces the user owns.
+// opens for edits and imports, and shown in the same living message. Buttons carry `m:` data; each press asks the
+// rights table (src/core/rights.ts) for its action on its workspace.
 import type { WorkspaceDoc } from "../config/document";
+import type { Action } from "../core/rights";
 import type { SyncStatus } from "../core/events";
 import { btn, copyBtn, esc, facts, linkBtn, heading, option, options, question, row, text } from "../envoy/render";
 import type { Block, Chat, ChatRef, View } from "../ports/chat";
@@ -10,8 +11,8 @@ import type { AgentRow } from "../core/agents";
 import { chatLabel, type Draft, extName, type Part, roleName, Wizard, type WizardHost, wayOf } from "./wizard";
 
 export interface ManageHost extends WizardHost {
-  /** Whether the user manages the document by other means than being its creator or a manager (a terminal key). */
-  manages?(user: string, d: WorkspaceDoc): boolean;
+  /** The rights table (src/core/rights.ts) for the user: on the workspace `d`, or on the instance. */
+  may(user: string, action: Action, d?: WorkspaceDoc): boolean;
   /** The terminal's people: a new one gets a key, handed over once; a removed one's key stops working. */
   addPerson?(id: string, role: "member" | "manager"): Promise<{ person: string; key: string }>;
   removePerson?(id: string, person: string): Promise<void>;
@@ -68,6 +69,28 @@ const b = (label: string, data: string) => btn(label, `m:${data}`);
 const code = (s: string) => `<code>${esc(s)}</code>`;
 const back = (id: string) => b("« Back", `ws:${id}`);
 const mine = (): Block => row(b("📂 My workspaces", "list"));
+/** The action of a menu button on a workspace (any other: opening it). */
+const ACTION: Record<string, Action> = {
+  ppl: "people",
+  ppladd: "people",
+  pplrm: "people",
+  mg: "managers",
+  mgadd: "addManager",
+  mgrm: "removeManager",
+  edit: "configure",
+  ag: "configure",
+  agp: "configure",
+  agrm: "configure",
+  acc: "configure",
+  rot: "secrets",
+  key: "secrets",
+  tok: "secrets",
+  hook: "secrets",
+  exp: "export",
+  pause: "pause",
+  resume: "pause",
+  del: "delete",
+};
 
 export class Manager {
   constructor(
@@ -151,14 +174,9 @@ export class Manager {
     );
   }
 
-  private mine(user: string, id: string) {
+  private mine(user: string, id: string, action: Action) {
     const d = this.host.doc(id);
-    return d && this.manages(user, d) ? d : undefined;
-  }
-
-  /** Managing (configuration, secrets, pause, delete, export) is the creator's and the document's managers' only. */
-  private manages(user: string, d: WorkspaceDoc) {
-    return this.host.owner(d.id) === user || !!d.managers?.includes(user) || !!this.host.manages?.(user, d);
+    return d && this.host.may(user, action, d) ? d : undefined;
   }
 
   private where(user: string, d: WorkspaceDoc) {
@@ -331,7 +349,7 @@ export class Manager {
       await this.welcome(user, at, false);
       return;
     }
-    const d = this.mine(user, id);
+    const d = this.mine(user, id, ACTION[k] ?? "open");
     if (!d) {
       const exists = !!this.host.doc(id);
       await this.show(user, at, [
@@ -575,13 +593,13 @@ export class Manager {
       const p = many ? `$.workspaces[${i}]` : "$";
       problems.push(...this.host.validate(d).map((e) => e.replace(/^\$/, p)));
       const old = d && typeof d.id === "string" ? this.host.doc(d.id) : undefined;
-      if (old && !this.manages(user, old)) problems.push(`${p}.id: '${d.id}' belongs to someone else; choose another id.`);
+      if (old && !this.host.may(user, "import", old)) problems.push(`${p}.id: '${d.id}' belongs to someone else; choose another id.`);
     });
     if (!docs.length) problems.push("$.workspaces: must have at least 1 item(s).");
     if (problems.length) return refuse(problems);
     for (const d of docs) {
       const old = this.host.doc(d.id);
-      const why = this.host.refusal(user, old && this.manages(user, old) ? d.id : undefined);
+      const why = this.host.refusal(user, old && this.host.may(user, "import", old) ? d.id : undefined);
       if (why) return refuse([why]);
     }
     this.host.expectImport(user, false);

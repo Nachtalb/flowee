@@ -4,6 +4,7 @@
 import { json } from "../api/http";
 import { digestOf } from "../config/registry";
 import { Fail } from "../core/errors";
+import { may } from "../core/rights";
 import { same } from "../core/text";
 import { Telegram } from "../adapters/chat-telegram";
 import { bot, instanceDoc, mode, registry } from "../adapters/instance";
@@ -58,7 +59,7 @@ async function terminal(
     const inst = setup ? [{ id: INSTANCE_SEAT, name: "Setup and management", paused: false, person: { id: digest.slice(0, 16), name: setup.name, role: setup.role } }] : [];
     return json({ ok: true, person: ws[0]?.person ?? inst[0]?.person, workspaces: [...ws, ...inst] });
   }
-  const seat = list.find((s) => s.id === m[2]);
+  const seat = list.find((s) => s.id === m[2] && may([s.person.role === "manager" ? "termManager" : "termMember"], "answer"));
   if (!seat) return json({ ok: false, error: "forbidden", message: `Your key does not open the workspace '${m[2]}'.` }, 403);
   if (seat.paused) return paused(seat.id);
   return forward(p, seat.id, req, `/tui/${m[3]}`, JSON.stringify(who(seat)));

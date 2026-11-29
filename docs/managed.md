@@ -146,6 +146,43 @@ offers the webhook's address and a new secret (shown once) to paste into the tra
 🧩 custom steps (the workspace's extensions by name, ✏️ Change opens the same screen to add or remove one); 🗑 delete (confirmed; the configuration, secrets, stored state and the webhooks Flowee registered go, the
 repositories stay).
 
+## Who may do what
+
+One table decides every right of a managed instance (`RIGHTS` in `src/core/rights.ts`): the menu's buttons, the
+typed commands, a pasted or sent document, an invite, the terminal's seats and `/admin` each ask it for their action
+on their workspace, and `test/permissions.test.ts` walks every cell through every way in. A person may what any of
+their kinds may, and everyone is also *anyone*. The kinds: the instance's owner (`instance.owner`); a listed creator
+(`instance.creators`, default the owner; in the terminal a `manager` of `instance.tui.people`); the one who set the
+workspace up; a manager (the document's `managers`); a terminal `manager` and `member` (the workspace's
+`tui.people`; for the setup seat, the instance's, and a terminal manager of any workspace); an inbox owner
+(`owners[].chat`); anyone else; and whoever holds `FLOWEE_ADMIN_TOKEN` (`/admin/…`).
+
+| Action | Instance owner | Listed creator | Set it up | Manager | Terminal manager | Terminal member | Inbox owner | Anyone | Admin token |
+|---|---|---|---|---|---|---|---|---|---|
+| Set up a workspace | ✓ | ✓ | – | – | – | – | – | – | ✓ |
+| Open the terminal's setup seat | – | – | – | – | ✓ | ✓ | – | – | – |
+| Open its menu | – | – | ✓ | ✓ | ✓ | – | – | – | – |
+| Change its configuration, agents, bot access | – | – | ✓ | ✓ | ✓ | – | – | – | ✓ |
+| New project key, agent secret, bot token, webhook secret | – | – | ✓ | ✓ | ✓ | – | – | – | ✓ |
+| Pause or resume it | – | – | ✓ | ✓ | ✓ | – | – | – | – |
+| Delete it | – | – | ✓ | ✓ | ✓ | – | – | – | ✓ |
+| Export it | – | – | ✓ | ✓ | ✓ | – | – | – | ✓ |
+| Import a document over it | – | – | ✓ | ✓ | ✓ | – | – | – | ✓ |
+| See its managers | – | – | ✓ | ✓ | ✓ | – | – | – | ✓ |
+| Add a manager (an invite) | – | – | ✓ | ✓ | ✓ | – | – | – | ✓ |
+| Remove a manager | – | – | ✓ | ✓ | ✓ | – | – | – | ✓ |
+| Add or remove terminal people (keys) | – | – | ✓ | ✓ | ✓ | – | – | – | ✓ |
+| Redeem an invite | – | – | – | – | – | – | – | ✓ | – |
+| Answer its inbox | – | – | – | – | ✓ | ✓ | ✓ | – | – |
+
+Besides the table: nobody removes the one who set a workspace up (they always manage it); setting one up counts
+against `instance.limits.workspacesPerUser` (default 5) of the one who sets it up; someone who already manages the
+workspace opening its invite leaves the invite unused; a workspace's last terminal person stays. In a bound group
+the team answers the inbox too (`chat.members`, docs/telegram.md). `/admin` changes managers and people through the
+document (`PUT`) and the people paths; it cannot pause. The chat reaches a refusal with one sentence and changes
+nothing; `/admin` without the right token answers 401. In the standalone mode none of it is reachable: no menu, no
+setup, no invites, no setup seat, `/admin` answers 501.
+
 ## Export and import
 
 - 📤 Export all under `/workspaces`: all the user's workspaces as `flowee.json` (an instance document); 📤 Export on a workspace: that one.
