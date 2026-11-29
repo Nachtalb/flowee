@@ -122,7 +122,9 @@ The same living message: `📂 Your workspaces` as a table with an `Open` button
 shows what it is as a two-column table with ✏️ Change in the row of each editable part, then its actions as rows
 (name, what it does, its button), and edits in place into each sub-screen, with a toast for done actions. Only the workspaces the
 user set up or is a manager of (`managers` in the document); anyone else pressing a menu button is told `Only the
-people who manage <id> can change it; ask the one who set it up.` The team in a bound group works the tickets but
+people who manage <id> can change it; ask the one who set it up.` In a workspace's own thread of the private chat,
+`/workspaces` (and `/setup`) open that workspace's screen directly, without « All workspaces; the chat's general
+area manages them all. The team in a bound group works the tickets but
 never manages the workspace. Per workspace: show; ✏️ edit the repositories, the way of working, where tickets appear, the GitHub
 token (the same wizard steps under `✏️ Change <id>`, then ✅ Save the changes); 👥 Agents (✏️-free, read-only: one row per
 agent with its name, role, when it was last seen and the tickets it holds; ⏸ Pause / ▶ Resume an agent created with the
@@ -229,7 +231,7 @@ workspaces") and gives its person the answered link, `https://t.me/<bot>?start=c
 
 | Arrives on | Goes to |
 |---|---|
-| `/telegram` (instance bot, its secret) | `managed_bot` updates, `w:`/`m:` buttons, private-chat commands `/setup` `/workspaces`, `.json` files, a document pasted after 📥 Import, text for an open wizard step, `/bind <code>` or `/start <code>` in a group: the wizard. Anything else from a chat (and topic) bound to a workspace served by the instance bot: that workspace's envoy; in a workspace's thread of the private chat, everything but `/setup` and `/workspaces`. Else, in a private chat whose workspaces have their threads: one message naming those threads (a command: as before). Else, in a private chat: the introduction. |
+| `/telegram` (instance bot, its secret) | `managed_bot` updates, `w:`/`m:` buttons, private-chat commands `/setup` `/workspaces`, `.json` files, a document pasted after 📥 Import, text for an open wizard step, `/bind <code>` or `/start <code>` in a group: the wizard. Anything else from a chat (and topic) bound to a workspace served by the instance bot: that workspace's envoy; in a workspace's thread of the private chat, everything but `/setup` and `/workspaces`, which open that workspace's screen (no list). Else, in a private chat whose workspaces have their threads (the general area, where every workspace is managed): one message saying so and naming those threads (a command: as before). Else, in a private chat: the introduction. |
 | `/telegram/w/<id>` (an own bot, its own secret) | `/bind <code>` or `/start <code>` of a setup waiting for it; else the workspace `<id>`. A wrong secret: 403. |
 | `/v1/…` with a token, `/w/<id>/v1/…` | the workspace whose project key (or document agent's secret) the token is (stored registry); the workspace resolves the agent (`X-Flowee-Agent`); paused: 503. |
 | `/w/<id>/config` with the project key or an agent token of that workspace | its document (no secrets). |

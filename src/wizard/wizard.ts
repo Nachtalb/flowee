@@ -1112,9 +1112,12 @@ export class Wizard {
       if (give) await this.handOver(s.at, r.id, { key: r.key, secrets: r.secrets });
       return;
     }
+    const c = r.doc.chat;
+    const thread = c && !c.managed && c.topicId !== undefined && !c.chatId.startsWith("-");
     await this.living.show(s.user, s.at, [
       heading("✅", s.draft.replaces ? "Changes saved" : "Workspace ready", code(r.id)),
       ...(r.warning ? [warning(r.warning)] : []),
+      ...(thread ? [text(`Its tickets live in its own thread, <b>${esc(r.doc.name ?? r.id)}</b>; this area stays for /setup and /workspaces.`)] : []),
       ...(r.key
         ? [text(`Below is the workspace's <b>project key</b> for ${code("flowee.py")}, <b>shown only this once</b>. Store it where your agents run (the file shows the line), put the ${code(".flowee.toml")} part into the repository, then delete the file. Your agents read the roles and create themselves with it; you see them in 📂 My workspaces.`)]
         : give

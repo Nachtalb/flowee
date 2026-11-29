@@ -314,6 +314,7 @@ describe("the setup wizard: one living message", () => {
       id,
       [
         "<p>✅ <b>Workspace ready</b> · <code>app</code></p>",
+        "<p>Its tickets live in its own thread, <b>app</b>; this area stays for /setup and /workspaces.</p>",
         "<p>Below is the workspace's <b>project key</b> for <code>flowee.py</code>, <b>shown only this once</b>. Store it where your agents run (the file shows the line), put the <code>.flowee.toml</code> part into the repository, then delete the file. Your agents read the roles and create themselves with it; you see them in 📂 My workspaces.</p>",
         ROW(CB("📂 My workspaces", "m:list")),
       ].join(""),
@@ -1843,13 +1844,26 @@ describe("several workspaces in one private chat, each in its own thread", () =>
       expect.objectContaining({
         chat_id: "100",
         rich_message: {
-          html: "<p>💬 <b>Each workspace has its own thread</b></p><p>Write in the thread of the workspace you mean: <b>App</b>, <b>widget</b>, <b>lib</b>. Here, /setup and /workspaces work as always.</p>",
+          html: "<p>💬 <b>Here you manage your workspaces</b></p><p>This area is for /setup and /workspaces; each workspace's tickets live in its own thread: <b>App</b>, <b>widget</b>, <b>lib</b>.</p>",
         },
       }),
     ]);
     expect(tg.sent("sendRichMessage")[0].message_thread_id).toBeUndefined();
     await dm(100, "/workspaces");
     expect(screen()).toContain('data="m:ws:widget">Open</tg-button>');
+    expect(tg.sent("sendRichMessage").at(-1)?.message_thread_id).toBeUndefined();
+    await dm(100, "/setup");
+    expect(screen()).not.toContain("m:ws:");
+    // in a workspace's thread, /workspaces and /setup open that workspace's screen alone
+    for (const [cmd, id] of [["/workspaces", "widget"], ["/setup", "app"]] as const) {
+      tg.calls = [];
+      await dm(100, cmd, { message_thread_id: topic[id] });
+      expect(tg.sent("sendRichMessage").at(-1)).toMatchObject({ chat_id: "100", message_thread_id: topic[id] });
+      expect(screen()).toContain(`📂 <b><code>${id}</code></b>`);
+      expect(screen()).not.toContain("m:list");
+      expect(screen()).not.toContain("m:ws:");
+      expect(gh2.last(1)).toBe("Owner: Green.");
+    }
     // binding it again keeps its thread
     expect((await bind("app", "acme/app", "App")).status).toBe(200);
     expect(tg.of("createForumTopic")).toEqual([]);

@@ -631,6 +631,11 @@ export class InstanceHost implements InstanceApi {
       await manager.claim(e.from, e.at, claim, e.username);
       return {};
     }
+    // in a workspace's thread, /setup and /workspaces open that workspace's screen; the general area manages them all
+    if ((cmd === "setup" || cmd === "workspaces") && bound && e.at.topic !== undefined && bound.chat?.topicId === e.at.topic) {
+      await manager.open(e.from, e.at, bound.id);
+      return {};
+    }
     if (cmd === "setup") {
       await wizard.start(e.from, e.at, true);
       return {};

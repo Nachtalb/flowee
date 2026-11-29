@@ -129,9 +129,16 @@ export class Manager {
   /** A plain message in the general area of a private chat whose workspaces each have their own thread. */
   threads(at: ChatRef, names: string[]) {
     return this.chat.view(at, [
-      heading("💬", "Each workspace has its own thread"),
-      text(`Write in the thread of the workspace you mean: ${names.map((n) => `<b>${esc(n)}</b>`).join(", ")}. Here, /setup and /workspaces work as always.`),
+      heading("💬", "Here you manage your workspaces"),
+      text(`This area is for /setup and /workspaces; each workspace's tickets live in its own thread: ${names.map((n) => `<b>${esc(n)}</b>`).join(", ")}.`),
     ]);
+  }
+
+  /** `/setup` or `/workspaces` typed in a workspace's own thread: that workspace's screen, no list. */
+  async open(user: string, at: ChatRef, id: string) {
+    const d = this.mine(user, id, "open");
+    if (d) return this.workspace(user, at, d, undefined, true);
+    await this.show(user, at, [heading("⚠️", "Not yours to manage"), text(`Only the people who manage ${code(id)} can change it; ask the one who set it up.`)], true);
   }
 
   /** Asks for a configuration: the next file or pasted message is imported. */
@@ -187,13 +194,15 @@ export class Manager {
   }
 
   /** One workspace: what it is, and everything that can be done with it. */
-  private async workspace(user: string, at: ChatRef, d: WorkspaceDoc, note?: string) {
+  private async workspace(user: string, at: ChatRef, d: WorkspaceDoc, note?: string, bottom = false) {
     const sync = await this.host.sync?.(d.id).catch(() => undefined);
     const agents = await this.host.agents(d.id).catch(() => []);
     const hooks = sync && instantUpdates(sync);
     const own = !!d.chat?.managed;
     const paused = this.host.paused(d.id);
     const edit = (step: Part) => b("✏️ Change", `edit:${d.id}:${step}`);
+    // in its own thread a workspace's screen stands alone; the general area lists them all
+    const inThread = at.topic !== undefined && d.chat?.chatId === at.chat && d.chat.topicId === at.topic;
     return this.show(user, at, [
       heading("📂", code(d.id), paused ? "⏸ paused" : "▶ running"),
       ...(note ? [text(note)] : []),
@@ -224,8 +233,8 @@ export class Manager {
           : option("⏸ Pause", "The agents' API answers that it is paused, and the chat stays quiet.", b("⏸ Pause", `pause:${d.id}`)),
         option("🗑 Delete", "Its configuration, secrets and state go; the repositories stay.", b("🗑 Delete", `del:${d.id}`)),
       ),
-      row(b("« All workspaces", "list")),
-    ]);
+      ...(inThread ? [] : [row(b("« All workspaces", "list"))]),
+    ], bottom);
   }
 
   /** The agents: who exists, its role, when it was last seen and what it holds; pause or remove one. */

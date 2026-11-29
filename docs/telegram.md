@@ -91,9 +91,11 @@ every `/setup` where it changed. Updates are routed by the path (which bot) and 
   open a thread named after the workspace (`name`, else its id) with `createForumTopic` and write its id into the
   stored document as `chat.topicId`; the instance remembers the threads it opened. So a second and third workspace
   bound to the same private chat each get their own thread instead of being refused. Cards, the bar and the digest
-  go to the thread; a message or reply there reaches that workspace only. A plain message in the chat's general
-  area (no thread) that is no `/setup`, `/workspaces`, `/start …` or answer to an open setup step is answered with
-  one message naming the workspaces' threads. When Telegram refuses the thread (topics off), the workspace keeps
+  go to the thread; a message or reply there reaches that workspace only, and `/setup` or `/workspaces` typed in
+  the thread opens that workspace's own screen (no list). The chat's general area (no thread) is where workspaces
+  are managed: `/setup` and `/workspaces` there work for every workspace, and a plain message that is no `/start …`
+  or answer to an open setup step is answered with one message saying so and naming the workspaces' threads. When
+  Telegram refuses the thread (topics off), the workspace keeps
   the whole private chat as before, and the setup says so in one sentence. A workspace bound to the whole private
   chat before stays there. Standalone mode and a workspace's own bot keep one workspace per private chat.
 - **A group or topic is a team.** Every member there works the inbox: presses the buttons, answers by replying to a
