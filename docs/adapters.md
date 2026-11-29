@@ -39,7 +39,7 @@ turns a missing one into `501 unsupported` (`The tracker does not support pull r
 | `board` | `setStatus(issue, status)` | the project board column per state (GitHub adapter: when `tracker.project` is set; GitLab: none, label lists need no write) |
 | `branches` | `head(name)`, `exists(ref, path)`, `changes(sha)` (files + added lines), `remove(name)` | `pullRequests` (the ticket's branch), `samples` (sample paths on main), `uiReview` (the diff) |
 | `pulls` | `forBranch(name)`, `get(n)`, `open()`, `create(head, base, title, body)`, `update(n, {title, body})`, `merge(n, method, subject)`, `files(n)` (every file the pull request changes) | `pullRequests`, `dependencyTickets` |
-| `checks` | `forCommit(sha)` (check runs and commit statuses, newest per name) | `pullRequests` (`checksGreen`), `releases` (`checks`: the `tested` tag only onto a green commit) |
+| `checks` | `forCommit(sha)` (check runs and commit statuses, newest per name; GitHub: the Actions jobs, plus check runs where the token may read them; `permission` in words, a refusal is 403 `forbidden`) | `pullRequests` (`checksGreen`), `releases` (`checks`: the `tested` tag only onto a green commit) |
 | `releases` | `latest()` (tag, name, the built-from sha its notes name, body) | `releases` (`source: "release"`) |
 | `tags` | `get(name)`, `move(name, sha)` | `releases` (`source: "tag"`, `testedTag`) |
 | `alerts` | `open()`, `get(n)` (security alerts: package, severity, advisory, fixed version; `403 forbidden` when the token may not), `permission` | `securityAlertTickets` (GitHub adapter: Dependabot alerts; GitLab: none) |
@@ -60,10 +60,10 @@ A fine-grained token limited to the workspace's repositories. The base flow need
 
 | Feature | Calls | Permission |
 |---|---|---|
-| `pullRequests` | branch heads, open/update/read pull requests, check runs and statuses, merge, delete the branch | **Pull requests: read and write**, **Checks: read**, **Commit statuses: read**, **Contents: read and write** (merging and deleting a branch write contents) |
+| `pullRequests` | branch heads, open/update/read pull requests, check runs and statuses, merge, delete the branch | **Pull requests: read and write**, **Actions: read**, **Commit statuses: read**, **Contents: read and write** (merging and deleting a branch write contents) |
 | `releases` | the latest release, read a tag | **Contents: read** |
 | `releases.testedTag` | move the tag | **Contents: read and write** |
-| `releases.checks` | check runs and statuses of main's commits | **Checks: read**, **Commit statuses: read** |
+| `releases.checks` | check runs and statuses of main's commits | **Actions: read**, **Commit statuses: read** |
 | `samples` | does a path exist on main | **Contents: read** |
 | `uiReview` | the files and lines of the ticket's commits | **Contents: read** |
 | `dependencyTickets` | list open pull requests, read one, file a ticket | **Pull requests: read**, **Issues: read and write** |

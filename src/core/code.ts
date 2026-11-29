@@ -2,7 +2,7 @@
 // requests, CI checks, releases and the tested tag, paths on the main branch, UI review, dependency and security alert
 // tickets, user feedback.
 // Each reaches the tracker of the ticket's repository through its optional capabilities.
-import { capability, type Change, type Issue, type PullRequest, type Release, type SecurityAlert, type Tracker } from "../ports/tracker";
+import { capability, type Change, type Issue, type PullRequest, type Release, type SecurityAlert } from "../ports/tracker";
 import { type Card, parseCard } from "./card";
 import type { Action, Caller, Ctx, Guard } from "./engine";
 import { Fail } from "./errors";
@@ -36,8 +36,8 @@ async function pullOf(c: Ctx): Promise<PullRequest | null> {
 
 type Verdict = { state: "green" | "pending" | "failed" | "none"; detail: string };
 
-async function checksOf(t: Tracker, sha: string, names: string[]): Promise<Verdict> {
-  const runs = await capability(t, "checks").forCommit(sha);
+async function checksOf(f: Flowee, repo: Repo, sha: string, names: string[]): Promise<Verdict> {
+  const runs = await readChecks(f, repo, sha);
   const want = names.length ? names.map((n) => runs.find((r) => r.name === n) ?? { name: n, status: "queued" as const, conclusion: null }) : runs;
   if (!want.length) return { state: "none", detail: "" };
   const say = (xs: typeof want) => xs.map((r) => `${r.name} (${r.conclusion ?? r.status.replace("_", " ")})`).join(", ");
@@ -46,6 +46,23 @@ async function checksOf(t: Tracker, sha: string, names: string[]): Promise<Verdi
   const pending = want.filter((r) => r.status !== "completed");
   if (pending.length) return { state: "pending", detail: say(pending) };
   return { state: "green", detail: "" };
+}
+
+/** A commit's checks; a token that may not read them refuses, and the owner is told once until a read works again. */
+async function readChecks(f: Flowee, repo: Repo, sha: string) {
+  const checks = capability(repo.tracker, "checks");
+  const key = `checks:denied:${repo.repo}`;
+  try {
+    const out = await checks.forCommit(sha);
+    f.db.exec("DELETE FROM meta WHERE k = ?", key);
+    return out;
+  } catch (e) {
+    if (!(e instanceof Fail && e.code === "forbidden") || metaOf(f, key)) throw e;
+    setMeta(f, key, String(f.clock.now()));
+    const name = f.tracker.multi ? `${repo.alias} (${repo.repo})` : repo.repo;
+    await f.envoy?.notice?.(`Checks of ${name} cannot be read: give the token ${checks.permission ?? "read access to them"}.`).catch((x) => console.warn("checks notice", x));
+    throw e;
+  }
 }
 
 function requireGreen(v: Verdict, sha: string) {
@@ -153,7 +170,7 @@ export const CODE_GUARDS: Record<string, Guard> = {
     async run(c) {
       const p = await pullOf(c);
       if (!p) throw new Fail(422, "no_pull_request", `${c.f.label(c.t.n)} has no pull request to check.`);
-      requireGreen(await checksOf(local(c.f, c.t.n).repo.tracker, p.headSha, c.f.s.features.pullRequests?.checks ?? []), p.headSha);
+      requireGreen(await checksOf(c.f, local(c.f, c.t.n).repo, p.headSha, c.f.s.features.pullRequests?.checks ?? []), p.headSha);
       return true;
     },
   },
@@ -350,7 +367,7 @@ export async function codeView(f: Flowee, t: Ticket): Promise<Record<string, unk
   const p = await pullOf(c);
   const out: Record<string, unknown> = dep ? {} : { branch: branchOf(f, t.n) };
   if (p) {
-    const v = p.state === "open" ? await checksOf(local(f, t.n).repo.tracker, p.headSha, f.s.features.pullRequests?.checks ?? []) : null;
+    const v = p.state === "open" ? await checksOf(f, local(f, t.n).repo, p.headSha, f.s.features.pullRequests?.checks ?? []) : null;
     out.pull = { number: p.number, url: p.url, state: p.state, head: p.headSha, ...(v ? { checks: v.state, ...(v.detail ? { waiting: v.detail } : {}) } : {}) };
   } else out.pull = null;
   return out;
@@ -408,7 +425,7 @@ export async function moveTestedTag(f: Flowee, repos: Repo[] = f.tracker.list): 
     }
     let target: string | undefined;
     for (const sha of allowed.reverse()) {
-      if (!r.checks.length || (await checksOf(repo.tracker, sha, r.checks)).state === "green") {
+      if (!r.checks.length || (await checksOf(f, repo, sha, r.checks)).state === "green") {
         target = sha;
         break;
       }

@@ -2943,7 +2943,7 @@ exports[`every view in the terminal > 140x40: no overflow, no cut button, every 
 │                                                │┃ Issues: read and write                                                                 ┃
 │                                                │┃ Contents: read and write                                                               ┃
 │                                                │┃ Pull requests: read and write                                                          ┃
-│                                                │┃ Checks: read                                                                           ┃
+│                                                │┃ Actions: read                                                                          ┃
 │                                                │┃ Commit statuses: read                                                                  ┃
 │                                                │┃ Webhooks: read and write                                                               ┃
 │                                                │┃                                                                                        ┃

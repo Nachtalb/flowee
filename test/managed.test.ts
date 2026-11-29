@@ -576,13 +576,13 @@ describe("the setup wizard: one living message", () => {
         FACT("Issues: read and write"),
         FACT("Contents: read and write"),
         FACT("Pull requests: read and write"),
-        FACT("Checks: read"),
+        FACT("Actions: read"),
         FACT("Commit statuses: read"),
         FACT("Webhooks: read and write"),
       ),
     );
     expect(screen()).toContain(
-      URL_("🔑 Create a token", "https://github.com/settings/personal-access-tokens/new?name=Flowee+app&description=Flowee%3A+acme%2Fapp&target_name=acme&expires_in=365&issues=write&contents=write&pull_requests=write&checks=read&statuses=read&repository_hooks=write"),
+      URL_("🔑 Create a token", "https://github.com/settings/personal-access-tokens/new?name=Flowee+app&description=Flowee%3A+acme%2Fapp&target_name=acme&expires_in=365&issues=write&contents=write&pull_requests=write&actions=read&statuses=read&repository_hooks=write"),
     );
     await dm(100, TOKEN);
     expect(screen()).toContain(FACT("🔀 Way of working", "Feature branches, Releases, Dependency updates"));

@@ -24,6 +24,13 @@ export class FakeCode {
   changes = new Map<string, { filename: string; status: string; patch?: string }[]>();
   pulls: Pull[] = [];
   checks = new Map<string, { name: string; status: string; conclusion: string | null }[]>();
+  /** sha -> its Actions workflow runs (oldest first), each run's jobs. */
+  runs = new Map<string, { id: number; jobs: { id: number; name: string; status: string; conclusion: string | null }[] }[]>();
+  statuses = new Map<string, { context: string; state: string }[]>();
+  /** What check-runs answers instead of its list (403: a fine-grained token, which cannot hold "Checks"). */
+  checkRunsStatus?: number;
+  /** The token may read the Actions runs (else 403, as GitHub answers a token without "Actions: read"). */
+  actionsAllowed = true;
   /** Newest first, as the API lists them. */
   releases: { tag_name: string; name: string; body: string; html_url: string; published_at: string; draft?: boolean; prerelease?: boolean }[] = [];
   tags = new Map<string, string>();
@@ -71,6 +78,18 @@ export class FakeCode {
     this.checks.set(sha, (names.length ? names : ["build"]).map((name) => ({ name, status: "completed", conclusion: "success" })));
   }
 
+  /** A new Actions run on sha with these jobs (`name: status[/conclusion]`, e.g. `build: completed/success`). */
+  run(sha: string, ...jobs: string[]) {
+    const all = [...this.runs.values()].flat();
+    let id = Math.max(0, ...all.flatMap((r) => r.jobs.map((j) => j.id)));
+    const parsed = jobs.map((j) => {
+      const [name, s] = j.split(": ");
+      const [status, conclusion] = s.split("/");
+      return { id: ++id, name, status, conclusion: conclusion ?? null };
+    });
+    this.runs.set(sha, [...(this.runs.get(sha) ?? []), { id: 500 + all.length + 1, jobs: parsed }]);
+  }
+
   publish(name: string, sha: string) {
     this.releases.unshift({ tag_name: name, name, body: `Built from main.\n\nbuild from \`${sha}\``, html_url: `https://github.com/${this.gh.repo}/releases/${name}`, published_at: "2026-11-20T00:00:00Z" });
   }
@@ -96,8 +115,18 @@ export class FakeCode {
       return new Response(null, { status: 204 });
     }
     if ((m = /^contents\/(.+)$/.exec(rest))) return this.files.has(m[1]) ? ok({ path: m[1] }) : nf();
-    if ((m = /^commits\/(\w+)\/check-runs$/.exec(rest))) return ok({ check_runs: this.checks.get(m[1]) ?? [] });
-    if ((m = /^commits\/(\w+)\/status$/.exec(rest))) return ok({ statuses: [] });
+    if ((m = /^commits\/(\w+)\/check-runs$/.exec(rest)))
+      return this.checkRunsStatus ? ok({ message: "Resource not accessible by personal access token" }, this.checkRunsStatus) : ok({ check_runs: this.checks.get(m[1]) ?? [] });
+    if ((m = /^commits\/(\w+)\/status$/.exec(rest))) return ok({ statuses: this.statuses.get(m[1]) ?? [] });
+    if (rest.startsWith("actions/") && !this.actionsAllowed) return ok({ message: "Resource not accessible by personal access token" }, 403);
+    if (rest === "actions/runs") {
+      const runs = this.runs.get(url.searchParams.get("head_sha") ?? "") ?? [];
+      return ok({ total_count: runs.length, workflow_runs: runs.map((r) => ({ id: r.id, head_sha: url.searchParams.get("head_sha") })).reverse() });
+    }
+    if ((m = /^actions\/runs\/(\d+)\/jobs$/.exec(rest))) {
+      const r = [...this.runs.values()].flat().find((x) => x.id === Number(m![1]));
+      return r ? ok({ total_count: r.jobs.length, jobs: r.jobs }) : nf();
+    }
     if ((m = /^commits\/(\w+)$/.exec(rest))) return this.changes.has(m[1]) ? ok({ sha: m[1], files: this.changes.get(m[1]) }) : ok({ sha: m[1], files: [] });
     if ((m = /^compare\/(\w+)\.\.\.(\w+)$/.exec(rest))) {
       const [a, b] = [m[1], m[2]];

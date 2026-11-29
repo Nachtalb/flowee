@@ -146,17 +146,38 @@ export class GitHubPulls implements PullRequests {
   }
 }
 
+type GhJob = { id: number; name: string; status: string; conclusion: CheckRun["conclusion"] };
+
+// Actions jobs, not check runs: a fine-grained token cannot hold "Checks", and job names are the check runs' names.
 export class GitHubChecks implements Checks {
+  permission = 'the repository permission "Actions: read" (fine-grained token)';
+
   constructor(private gh: GitHub) {}
 
   async forCommit(sha: string): Promise<CheckRun[]> {
-    const runs = await this.gh.req<{ check_runs: { name: string; status: CheckRun["status"]; conclusion: CheckRun["conclusion"] }[] }>(
-      "GET",
-      `${this.gh.r}/commits/${sha}/check-runs?per_page=100`,
-      `the checks of ${sha.slice(0, 7)}`,
+    const at = sha.slice(0, 7);
+    const denied = (e: unknown): never => {
+      if ((e as { gh?: number }).gh === 403) throw new Fail(403, "forbidden", `The token may not read the GitHub Actions runs of ${at}; it needs ${this.permission}.`);
+      throw e;
+    };
+    const { workflow_runs } = await this.gh
+      .req<{ workflow_runs: { id: number }[] }>("GET", `${this.gh.r}/actions/runs?head_sha=${sha}&per_page=100`, `the Actions runs of ${at}`)
+      .catch(denied);
+    const jobs = await Promise.all(
+      workflow_runs.map((w) => this.gh.req<{ jobs: GhJob[] }>("GET", `${this.gh.r}/actions/runs/${w.id}/jobs?per_page=100`, `the jobs of Actions run ${w.id}`).catch(denied)),
     );
-    const st = await this.gh.req<{ statuses: { context: string; state: string }[] }>("GET", `${this.gh.r}/commits/${sha}/status`, `the statuses of ${sha.slice(0, 7)}`);
     const out = new Map<string, CheckRun>();
+    // job ids grow, so the highest is the newest (a re-run)
+    for (const j of jobs.flatMap((x) => x.jobs).sort((a, b) => b.id - a.id))
+      if (!out.has(j.name)) out.set(j.name, { name: j.name, status: j.status === "completed" || j.status === "in_progress" ? j.status : "queued", conclusion: j.conclusion });
+    // check runs add third-party check apps where the token may read them
+    const runs = await this.gh
+      .req<{ check_runs: { name: string; status: CheckRun["status"]; conclusion: CheckRun["conclusion"] }[] }>("GET", `${this.gh.r}/commits/${sha}/check-runs?per_page=100`, `the checks of ${at}`)
+      .catch((e) => {
+        if ([403, 404].includes((e as { gh?: number }).gh ?? 0)) return { check_runs: [] };
+        throw e;
+      });
+    const st = await this.gh.req<{ statuses: { context: string; state: string }[] }>("GET", `${this.gh.r}/commits/${sha}/status`, `the statuses of ${at}`);
     for (const r of runs.check_runs) if (!out.has(r.name)) out.set(r.name, { name: r.name, status: r.status, conclusion: r.conclusion });
     for (const s of st.statuses)
       if (!out.has(s.context))

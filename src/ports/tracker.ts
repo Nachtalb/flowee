@@ -152,6 +152,8 @@ export interface CheckRun {
 export interface Checks {
   /** Check runs and commit statuses of a commit, one entry per name (the newest). */
   forCommit(sha: string): Promise<CheckRun[]>;
+  /** The token permission reading them needs, when a refusal is 403 forbidden. */
+  permission?: string;
 }
 
 export interface Release {

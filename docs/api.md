@@ -34,6 +34,7 @@ Success: `200 {"ok": true, ...}`. Failure: `{"ok": false, "error": "<code>", "me
 | 401 | `unauthorized` | `Unknown or missing token.` |
 | 403 | `unknown_agent` / `per_agent` / `project_key` | `There is no agent 'dev3'; create it with …` |
 | 403 | `wrong_role` | `Only the board may use escalate.` |
+| 403 | `forbidden` | `The token may not read the GitHub Actions runs of abc1234; it needs the repository permission "Actions: read" (fine-grained token).` |
 | 404 | `not_found` | `#41 does not exist or is a pull request.` / `There is no POST /v1/nope.` |
 | 409 | `wrong_state` | `#12 is 'ready'; handoff needs 'in development'.` |
 | 409 | `not_claimed` / `claimed` | `#12 is not claimed by dev2.` / `#12 is claimed by dev1.` |

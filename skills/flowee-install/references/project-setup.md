@@ -89,10 +89,10 @@ read**, **Contents: read**. A `tracker.project` board needs a classic token with
 
 | Feature | Permission |
 |---|---|
-| `pullRequests` | **Pull requests: read and write**, **Checks: read**, **Commit statuses: read**, **Contents: read and write** (merging and deleting a branch write contents) |
+| `pullRequests` | **Pull requests: read and write**, **Actions: read**, **Commit statuses: read**, **Contents: read and write** (merging and deleting a branch write contents) |
 | `releases` | **Contents: read** |
 | `releases.testedTag` | **Contents: read and write** |
-| `releases.checks` | **Checks: read**, **Commit statuses: read** |
+| `releases.checks` | **Actions: read**, **Commit statuses: read** |
 | `samples` | **Contents: read** |
 | `uiReview` | **Contents: read** (with pull requests: **Pull requests: read**) |
 | `dependencyTickets` | **Pull requests: read**, **Issues: read and write** |

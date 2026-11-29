@@ -87,10 +87,10 @@ A fine-grained token limited to the workspace's repositories. The base flow need
 
 | Feature | Calls | Permission |
 |---|---|---|
-| `pullRequests` | branch heads, open/update/read pull requests, check runs and statuses, merge, delete the branch | **Pull requests: read and write**, **Checks: read**, **Commit statuses: read**, **Contents: read and write** (merging and deleting a branch write contents) |
+| `pullRequests` | branch heads, open/update/read pull requests, check runs and statuses, merge, delete the branch | **Pull requests: read and write**, **Actions: read**, **Commit statuses: read**, **Contents: read and write** (merging and deleting a branch write contents) |
 | `releases` | the latest release, read a tag | **Contents: read** |
 | `releases.testedTag` | move the tag | **Contents: read and write** |
-| `releases.checks` | check runs and statuses of main's commits | **Checks: read**, **Commit statuses: read** |
+| `releases.checks` | check runs and statuses of main's commits | **Actions: read**, **Commit statuses: read** |
 | `builtin:samples` (extension) | does a path exist on main | **Contents: read** |
 | `uiReview` | the files and lines of the ticket's commits | **Contents: read** |
 | `dependencyTickets` | list open pull requests, read one, file a ticket | **Pull requests: read**, **Issues: read and write** |

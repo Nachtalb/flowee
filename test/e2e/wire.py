@@ -115,6 +115,8 @@ class GitHub:
             if method == "PATCH":
                 p.update(body)
             return 200, pull(p)
+        if rest == "/actions/runs":
+            return 200, {"workflow_runs": []}
         if mm := re.match(r"^/commits/(\w+)/check-runs$", rest):
             return 200, {"check_runs": r["checks"].get(mm.group(1), [])}
         if re.match(r"^/commits/\w+/status$", rest):

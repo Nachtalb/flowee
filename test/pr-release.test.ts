@@ -330,6 +330,60 @@ describe("dependency tickets and a developer who merges", () => {
   });
 });
 
+describe("checks through GitHub Actions: a fine-grained token, check-runs answers 403", () => {
+  const notices = () => tg.calls.filter((c) => c.method.startsWith("send") && JSON.stringify(c.params).includes("Checks of")).length;
+  const show = async () => (await call("board", "show?n=1", undefined, undefined, "q")).body;
+  let head: string;
+  beforeEach(async () => {
+    dev.commit("feat: base");
+    dev.add({ number: 1, state_label: "in development", title: "Dark mode" });
+    await claim(1, "dev1", "developer", Date.now(), "deps");
+    head = devCode.push("flowee/1");
+    await q("dev1", "pr", { n: 1 });
+  });
+
+  it("pending, failed and green from the jobs and statuses, the newest job per name; then it merges", async () => {
+    devCode.checkRunsStatus = 403;
+    devCode.run(head, "build: completed/success", "lint: queued");
+    devCode.statuses.set(head, [{ context: "ci/external", state: "success" }]);
+    expect((await show()).pull).toMatchObject({ checks: "pending", waiting: "lint (queued)" });
+    expect((await q("dev1", "merge", { n: 1 })).body).toMatchObject({ error: "checks_pending", message: `Checks of ${head.slice(0, 7)} are not done yet: lint (queued); wait and try again.` });
+    devCode.run(head, "build: completed/failure", "lint: completed/success");
+    expect((await q("dev1", "merge", { n: 1 })).body).toMatchObject({ error: "checks_failed", message: `Checks failed on ${head.slice(0, 7)}: build (failure); fix them first.` });
+    devCode.run(head, "build: completed/success");
+    devCode.statuses.set(head, [{ context: "ci/external", state: "pending" }]);
+    expect((await show()).pull).toMatchObject({ checks: "pending", waiting: "ci/external (in progress)" });
+    devCode.statuses.set(head, [{ context: "ci/external", state: "success" }]);
+    expect((await show()).pull).toMatchObject({ checks: "green" });
+    expect((await q("dev1", "merge", { n: 1 })).body.merged).toMatch(/^\w{40}$/);
+    expect(notices()).toBe(0);
+  });
+
+  it("check-runs that answer keep their third-party names; another error than 403 or 404 still fails", async () => {
+    devCode.run(head, "build: completed/success");
+    devCode.checks.set(head, [{ name: "build", status: "completed", conclusion: "failure" }, { name: "scanner", status: "in_progress", conclusion: null }]);
+    expect((await show()).pull).toMatchObject({ checks: "pending", waiting: "scanner (in progress)" });
+    devCode.checkRunsStatus = 404;
+    expect((await show()).pull).toMatchObject({ checks: "green" });
+    devCode.checkRunsStatus = 500;
+    expect(await show()).toMatchObject({ error: "github" });
+  });
+
+  it("a token without Actions: read: the command refuses naming it, the owner is told once until a read works again", async () => {
+    devCode.actionsAllowed = false;
+    const refusal = { error: "forbidden", message: `The token may not read the GitHub Actions runs of ${head.slice(0, 7)}; it needs the repository permission "Actions: read" (fine-grained token).` };
+    expect((await q("dev1", "merge", { n: 1 })).body).toMatchObject(refusal);
+    expect(await show()).toMatchObject(refusal);
+    expect(notices()).toBe(1);
+    devCode.actionsAllowed = true;
+    devCode.run(head, "build: completed/success");
+    expect((await show()).pull).toMatchObject({ checks: "green" });
+    devCode.actionsAllowed = false;
+    expect(await show()).toMatchObject(refusal);
+    expect(notices()).toBe(2);
+  });
+});
+
 describe("the remaining feature transitions", () => {
   it("the sampler releases, gets stuck, expires; the board sends a stuck sampler ticket back and asks for samples on the owner's word", async () => {
     any.add({ number: 1, state_label: "in procurement" });

@@ -63,7 +63,7 @@ export function githubRepo(api?: string): RepoReference {
   };
 }
 
-const PERMISSION: Record<string, string> = { issues: "Issues", contents: "Contents", repository_hooks: "Webhooks", pull_requests: "Pull requests", checks: "Checks", statuses: "Commit statuses", vulnerability_alerts: "Dependabot alerts" };
+const PERMISSION: Record<string, string> = { issues: "Issues", contents: "Contents", repository_hooks: "Webhooks", pull_requests: "Pull requests", actions: "Actions", statuses: "Commit statuses", vulnerability_alerts: "Dependabot alerts" };
 
 /** A fine-grained token's permissions per feature (docs/adapters.md) and the token form filled in with them. */
 export function githubToken(api?: string): TokenHelp {
@@ -71,7 +71,8 @@ export function githubToken(api?: string): TokenHelp {
   return (repos, name, features, days = TOKEN_DAYS) => {
     const p: Record<string, "read" | "write"> = { issues: "write", contents: "read" };
     const on = new Set(features);
-    if (on.has("pullRequests")) Object.assign(p, { pull_requests: "write", checks: "read", statuses: "read", contents: "write" });
+    if (on.has("pullRequests")) Object.assign(p, { pull_requests: "write", actions: "read", statuses: "read", contents: "write" });
+    if (on.has("releases.checks")) Object.assign(p, { actions: "read", statuses: "read" });
     if (on.has("dependencyTickets")) p.pull_requests ??= "read";
     if (on.has("securityAlertTickets")) p.vulnerability_alerts = "read";
     // lets Flowee register its webhook itself (docs/webhooks.md); without it the workspace polls
