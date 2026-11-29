@@ -74,6 +74,8 @@ export class Agents {
   private free(name: string) {
     if (!AGENT_NAME.test(name)) throw new Fail(400, "bad_request", `'${name}' is no usable agent name: lowercase letters, digits and dashes, at most 32.`);
     if (this.get(name)) throw new Fail(409, "name_taken", `The name '${name}' is taken; choose another or leave the name out.`);
+    // a removed agent's claims wait for the reaper; a new holder of the name would inherit them
+    if (this.holds(name).length) throw new Fail(409, "name_taken", `'${name}' is still handing back its tickets; try again in a minute.`);
   }
 
   /** A new agent of `role`; the name defaults to the next free one (dev1, dev2 …, board, board2 …). */
@@ -82,7 +84,7 @@ export class Agents {
     if (!all.includes(role)) throw new Fail(400, "unknown_role", `'${role}' is no role of this workspace's flow (${all.join(", ")}).`);
     if (name === undefined) {
       const short = role === "developer" ? "dev" : role;
-      const taken = new Set(this.names());
+      const taken = new Set([...this.names(), ...this.db.rows<{ instance: string }>("SELECT instance FROM claims").map((r) => r.instance)]);
       name = role === "developer" ? "dev1" : short;
       for (let i = 2; taken.has(name); i++) name = `${short}${i}`;
     } else this.free(name);
