@@ -128,6 +128,8 @@ export async function api(f: Flowee, req: Request, cmd: string, lock: <R>(fn: ()
       if (manage) out = { ok: true, ...(await agents(f, req.method, who, m?.[1] as string, m?.[2], body)) };
       else if (!caller) out = { ok: true, key: "project", secrets: f.s.agents.strict ? "per-agent" : "project" };
       else {
+        // a command the role may not use leaves no trace, `seen` included
+        f.need(caller, cmd);
         f.agents.seen(caller.instance, f.clock.now());
         out = { ok: true, ...(await f.run(caller, cmd, body)) };
         const n = f.tracker.parse(body.n);
