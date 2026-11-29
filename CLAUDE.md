@@ -2,7 +2,7 @@
 
 Flowee is a Cloudflare Worker, or one self-hosted process on bun (TypeScript, the same code), that runs a ticket flow for AI agent teams over an issue tracker and
 brings the owner's inbox into a chat (the Envoy), plus `client/flowee.py`, the agents' stdlib Python client.
-README.md is usage only; this file is how the code is built and laid out.
+README.md is the landing page for people; this file is how the code is built and laid out.
 
 ## Build, test, run
 
@@ -254,8 +254,8 @@ tracker write leaves storage untouched). `xstate` is a dev dependency only.
 - **custom states for one workspace:** an extension (`extensions` in the document, docs/flows.md "Extending the
   flow"), never a second chart; a shipped one goes to `flows/extensions/<name>.json` (`BUILTIN` in
   src/config/presets.ts) with a test against it.
-- **a starting point:** a name and its `start` switches in `src/config/presets.ts`, `bun run schema`, a row in
-  README.md, docs/flow-features.md and skills/flowee-configure/references/features.md. A new flow part is a tagged
+- **a starting point:** a name and its `start` switches in `src/config/presets.ts`, `bun run schema`, its sentence
+  in docs/flow-features.md ("named starting points") and skills/flowee-configure/references/features.md. A new flow part is a tagged
   part of `flows/flow.json` (a feature switch, below), never a second chart.
 - **a feature switch:** its type and default in `src/core/features.ts` (`DEFAULTS`, `NEEDS` capabilities), its schema
   and rules in `src/config/features.ts`, rows in docs/configuration.md (a test checks); tag the chart's states,
