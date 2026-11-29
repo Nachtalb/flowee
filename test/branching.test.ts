@@ -65,7 +65,7 @@ describe("branching x versioning x the other options", () => {
   it("each combination is a valid workspace document under either name", () => {
     const base = JSON.parse(JSON.stringify(workspaces.workspaces[1]));
     for (const f of combos) for (const preset of ["trunk", "pr-release"]) expect(validate({ ...base, flow: { preset }, features: f }), JSON.stringify(f)).toEqual([]);
-  });
+  }, 30_000); // validates all 96 combinations under both names: past 5 s in a loaded parallel run
 });
 
 describe("the starting points trunk and pr-release", () => {
