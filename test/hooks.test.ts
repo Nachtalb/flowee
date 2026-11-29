@@ -25,7 +25,11 @@ const iso = (ms: number) => new Date(ms).toISOString();
 /** Everything the bot sent, as text. */
 const sent = () => fx.tg.calls.filter((c) => c.method.startsWith("send")).map((c) => JSON.stringify(c.params));
 
+/** The random-order test's call in flight; a timed-out run of it must not reach the next test's fixture. */
+let inFlight: Promise<unknown> = Promise.resolve();
+
 beforeEach(async () => {
+  await inFlight.catch(() => {});
   fx = installHooks();
   T = Date.UTC(2026, 10, 23, 7, 0, 30);
   for (const ws of ["hooks", "hooks2"])
@@ -282,11 +286,18 @@ async function sameAsTracker() {
 }
 
 describe("the mirror", () => {
-  it("answers queue exactly as the tracker would after random event orders and redeliveries", async () => {
+  it("answers queue exactly as the tracker would after random event orders and redeliveries", async ({ signal }) => {
+    // vitest does not cancel a timed-out test: the next test waits for the call in flight, and the loop stops there
+    const step = async <R>(p: Promise<R>) => {
+      inFlight = p;
+      const v = await p;
+      signal.throwIfAborted();
+      return v;
+    };
     const r = rng(7);
     for (let n = 1; n <= 5; n++) fx.hk.add({ state_label: LABELS[n] });
-    await cron();
-    const s = await secret();
+    await step(cron());
+    const s = await step(secret());
     for (let round = 0; round < 25; round++) {
       const batch: { n: number; id?: string }[] = [];
       for (let k = 0; k < 1 + Math.floor(r() * 3); k++) {
@@ -300,14 +311,14 @@ describe("the mirror", () => {
       // deliveries in any order, some twice
       batch.sort(() => r() - 0.5);
       for (const b of batch) {
-        const x = await deliver("hooks", "hooks", "issues", GH.issues("acme/hooks", b.n), s);
-        if (r() < 0.3) await deliver("hooks", "hooks", "issues", GH.issues("acme/hooks", b.n), s, { id: x.id });
+        const x = await step(deliver("hooks", "hooks", "issues", GH.issues("acme/hooks", b.n), s));
+        if (r() < 0.3) await step(deliver("hooks", "hooks", "issues", GH.issues("acme/hooks", b.n), s, { id: x.id }));
       }
-      await alarm();
-      await sameAsTracker();
+      await step(alarm());
+      await step(sameAsTracker());
       T += MIN;
     }
-  });
+  }, 30_000);
 
   it("a missed delivery: the reconcile heals the mirror, falls back to polling and says so once; a delivery later turns webhooks back on", async () => {
     for (let n = 1; n <= 3; n++) fx.hk.add({ state_label: "ready" });
