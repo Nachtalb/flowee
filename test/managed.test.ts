@@ -152,7 +152,7 @@ const FLOW = [
 const OPTION_TEXT: Record<string, [string, string, string?]> = {
   releases: ["Releases", "Each request to test a ticket says which release has its change."],
   uiReview: ["UI review", "A change to the screens comes to you before its ticket is closed."],
-  dependencyTickets: ["Dependency updates", "Each update pull request (e.g. from Dependabot) becomes a ticket an agent checks and merges."],
+  dependencyTickets: ["Dependency updates", "Each update pull request (from Dependabot or Renovate) becomes a ticket an agent checks and merges."],
   securityAlertTickets: ["Security alerts", "Each open Dependabot alert becomes a bug ticket, also when no update pull request fixes it."],
   userFeedback: ["User feedback", "An agent sorts tickets with the feedback label like any other, reading them as text from outside.", "Tickets with the feedback label wait for you before an agent works on them."],
 };
@@ -160,7 +160,7 @@ const OPTION_TEXT: Record<string, [string, string, string?]> = {
 const LINES: Record<string, string> = {
   pullRequests: "Branch name: <code>flowee/{n}</code>; Required checks: all of them; Merge method: Merge; Who merges: Flowee, after testing",
   releases: "Wait for a release: on; What counts as released: The newest release",
-  dependencyTickets: "Opened by: <code>dependabot[bot]</code>",
+  dependencyTickets: "Opened by: <code>dependabot[bot]</code>, <code>renovate[bot]</code>",
   userFeedback: "Feedback label: <code>feedback</code>",
 };
 const ASKS = new Set(["releases", "uiReview", "dependencyTickets", "userFeedback"]);
@@ -172,7 +172,7 @@ const TOGGLE = (f: string, on: Record<string, boolean>, lines: Record<string, st
     ...(on[f] && ASKS.has(f) ? [CB("⚙️ Change", `w:configure:${f}`)] : []),
   );
 /** The second screen of the flow step: versioning, then the more options, each a toggle row. */
-const OPTIONS = (branching: string, on: Record<string, boolean> = {}, note = "", lines: Record<string, string> = {}) =>
+const OPTIONS = (branching: string, set: Record<string, boolean> = {}, note = "", lines: Record<string, string> = {}, on = { dependencyTickets: true, ...set }) =>
   [
     "<p>🆕 <b>New workspace</b> · Step 4 of 7</p>",
     "<p><b>What else should Flowee do?</b></p>",
@@ -201,7 +201,7 @@ const WHERE_GROUP = (bot: string, id: string, step = "Step 6 of 8") =>
     NAV,
   ].join("");
 const TOKEN_URL = (id: string, repo: string) =>
-  `https://github.com/settings/personal-access-tokens/new?name=Flowee+${id}&description=Flowee%3A+${repo.replace("/", "%2F")}&target_name=${repo.split("/")[0]}&expires_in=365&issues=write&contents=read&repository_hooks=write`;
+  `https://github.com/settings/personal-access-tokens/new?name=Flowee+${id}&description=Flowee%3A+${repo.replace("/", "%2F")}&target_name=${repo.split("/")[0]}&expires_in=365&issues=write&contents=read&pull_requests=read&repository_hooks=write`;
 const CREDENTIAL = (id: string, repo: string, extra = "", step = "Step 6 of 7", lead = "") =>
   [
     `<p>🆕 <b>New workspace</b> · ${step}</p>`,
@@ -211,7 +211,7 @@ const CREDENTIAL = (id: string, repo: string, extra = "", step = "Step 6 of 7", 
     TABLE(FACT(`👉 GitHub cannot preselect the repository from a link: under Repository access choose Only select repositories and pick <code>${repo}</code>.`)),
     "<p>🔒 I delete your message right away and keep the token encrypted; it is never shown again.</p>",
     "<p><b>Permissions it needs</b></p>",
-    TABLE(FACT("Issues: read and write"), FACT("Contents: read"), FACT("Webhooks: read and write")),
+    TABLE(FACT("Issues: read and write"), FACT("Contents: read"), FACT("Pull requests: read"), FACT("Webhooks: read and write")),
     extra,
     ROW(URL_("🔑 Create a token", TOKEN_URL(id, repo))),
     NAV,
@@ -300,7 +300,7 @@ describe("the setup wizard: one living message", () => {
         TABLE(
           FACT("📦 Repositories", "<code>acme/app</code> on GitHub"),
           FACT("🤖 Bot", "this bot"),
-          FACT("🔀 Way of working", "Single branch"),
+          FACT("🔀 Way of working", "Single branch, Dependency updates"),
           FACT("💬 Tickets appear", "here, in this chat"),
           FACT("🔑 GitHub token", "checked"),
           FACT("🗝 Project key", "a new one, shown once"),
@@ -354,7 +354,7 @@ describe("the setup wizard: one living message", () => {
     expect(doc.workspace).toMatchObject({ id: "app", tracker: { repos: ["acme/app"], token: "W_APP_TRACKER" }, chat: { chatId: "100", token: "TELEGRAM_BOT_TOKEN" }, owners: [{ chat: "100" }] });
     expect(doc.missing).toEqual([]);
     // user feedback is a choice either way; left off, it waits for a human first
-    expect(doc.workspace.features).toEqual({ userFeedback: { autoTriage: false } });
+    expect(doc.workspace.features).toEqual({ dependencyTickets: true, userFeedback: { autoTriage: false } });
     expect(JSON.stringify(doc)).not.toContain(TOKEN);
     const sealed = await runInDurableObject(env.INSTANCE.get(env.INSTANCE.idFromName("instance")), (o: Instance) => o.host.store.rows<{ sealed: string }>("SELECT sealed FROM vault"));
     expect(sealed.length).toBe(2);
@@ -585,7 +585,7 @@ describe("the setup wizard: one living message", () => {
       URL_("🔑 Create a token", "https://github.com/settings/personal-access-tokens/new?name=Flowee+app&description=Flowee%3A+acme%2Fapp&target_name=acme&expires_in=365&issues=write&contents=write&pull_requests=write&checks=read&statuses=read&repository_hooks=write"),
     );
     await dm(100, TOKEN);
-    expect(screen()).toContain(FACT("🔀 Way of working", "Feature branches, Releases"));
+    expect(screen()).toContain(FACT("🔀 Way of working", "Feature branches, Releases, Dependency updates"));
     await tap(100, "w:confirm");
     const doc = (await admin("GET", "/admin/workspaces/app")).body.workspace;
     expect(doc).toMatchObject({ flow: { preset: "pr-release" }, features: { pullRequests: { method: "squash" }, releases: true } });
@@ -609,7 +609,7 @@ describe("the setup wizard: one living message", () => {
     await tap(100, "w:next:here");
     await dm(100, TOKEN);
     await tap(100, "w:confirm");
-    expect((await admin("GET", "/admin/workspaces/app")).body.workspace.features).toEqual({ userFeedback: { label: "from users", autoTriage: false } });
+    expect((await admin("GET", "/admin/workspaces/app")).body.workspace.features).toEqual({ dependencyTickets: true, userFeedback: { label: "from users", autoTriage: false } });
   });
 
   it("security alerts are one switch; the token form then asks for Dependabot alerts: read", async () => {
@@ -624,9 +624,9 @@ describe("the setup wizard: one living message", () => {
     expect(screen()).toContain(FACT("Dependabot alerts: read"));
     expect(screen()).toContain("vulnerability_alerts=read");
     await dm(100, TOKEN);
-    expect(screen()).toContain(FACT("🔀 Way of working", "Single branch, Security alerts"));
+    expect(screen()).toContain(FACT("🔀 Way of working", "Single branch, Dependency updates, Security alerts"));
     await tap(100, "w:confirm");
-    expect((await admin("GET", "/admin/workspaces/app")).body.workspace.features).toEqual({ securityAlertTickets: true, userFeedback: { autoTriage: false } });
+    expect((await admin("GET", "/admin/workspaces/app")).body.workspace.features).toEqual({ dependencyTickets: true, securityAlertTickets: true, userFeedback: { autoTriage: false } });
   });
 
   it("custom steps: an extension file sent in the wizard is validated, listed by name, its role offered; the menu shows and removes it", async () => {
@@ -1046,7 +1046,7 @@ describe("the management menu: one living message", () => {
       TABLE(
         FACT("📦 Repositories", "<code>acme/app</code>", CB("✏️ Change", "m:edit:app:repos")),
         FACT("🤖 Bot", "this bot"),
-        FACT("🔀 Way of working", "Single branch", CB("✏️ Change", "m:edit:app:flow")),
+        FACT("🔀 Way of working", "Single branch, Dependency updates", CB("✏️ Change", "m:edit:app:flow")),
         FACT("💬 Tickets appear", "your private chat with this bot", CB("✏️ Change", "m:edit:app:bind")),
         FACT("🧑‍💼 Managers", "U", CB("🧑‍💼 Managers", "m:mg:app")),
         FACT("🔑 GitHub token", "never shown", CB("✏️ Change", "m:edit:app:credential")),

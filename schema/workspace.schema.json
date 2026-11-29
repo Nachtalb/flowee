@@ -282,7 +282,7 @@
           ]
         },
         "dependencyTickets": {
-          "description": "One ticket per open dependency pull request (e.g. Dependabot); the developer merges it green.",
+          "description": "One ticket per open dependency pull request (Dependabot or Renovate); the developer merges it green.",
           "oneOf": [
             {
               "type": "object",
@@ -298,7 +298,8 @@
                   },
                   "description": "Pull request authors whose pull requests become tickets.",
                   "default": [
-                    "dependabot[bot]"
+                    "dependabot[bot]",
+                    "renovate[bot]"
                   ],
                   "minItems": 1
                 },

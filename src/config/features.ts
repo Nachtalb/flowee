@@ -49,8 +49,8 @@ export const FEATURES_SCHEMA: S = {
       addedLines: strs("Regular expressions: an added line matching one is a UI change."),
       ignore: strs("Globs never counted."),
     }),
-    dependencyTickets: feature("One ticket per open dependency pull request (e.g. Dependabot); the developer merges it green.", {
-      authors: strs("Pull request authors whose pull requests become tickets.", { default: ["dependabot[bot]"], minItems: 1 }),
+    dependencyTickets: feature("One ticket per open dependency pull request (Dependabot or Renovate); the developer merges it green.", {
+      authors: strs("Pull request authors whose pull requests become tickets.", { default: ["dependabot[bot]", "renovate[bot]"], minItems: 1 }),
       labels: strs("Labels the filed ticket gets.", { default: [] }),
     }),
     securityAlertTickets: feature("One ticket per open security alert of a repository (GitHub: Dependabot alerts), filed in the first state, never twice.", {

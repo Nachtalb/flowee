@@ -17,8 +17,9 @@ sentence with its JSON path: a tracker that cannot do what a switch needs, `uiRe
 `releases.source: "tag"` without `releases.tag`.
 
 Two **named starting points** preset the switches of a new document: `trunk` starts as Single branch without
-Versioning (`features: {}`), `pr-release` as Feature branches with Versioning (`features: {"pullRequests": true,
-"releases": true}`). Both names load the same chart; a document's `features` are always its switches, so a preset
+Versioning (`features: {"dependencyTickets": true}`), `pr-release` as Feature branches with Versioning (`features:
+{"pullRequests": true, "releases": true, "dependencyTickets": true}`); both start with dependency tickets, except on a
+tracker without pull requests. Both names load the same chart; a document's `features` are always its switches, so a preset
 name never switches anything on by itself and every document written before keeps its meaning.
 docs/flows.md says how a chart tags its parts; docs/adapters.md lists the token permission each feature needs.
 On GitLab every feature works the same way with GitLab's names: a pull request is a merge request, checks are the
@@ -100,7 +101,7 @@ Not a switch any more: `flows/extensions/samples.json`, shipped as an example of
 
 | Adds | How |
 |---|---|
-| The cron files one ticket per open pull request of `authors` (default `dependabot[bot]`): `deps: <title> (PR #p)`, body `Pull request: #p`, labels `labels` | `fileDependencyTickets` |
+| On in both starting points. The cron files one ticket per open pull request of `authors` (default `dependabot[bot]` and `renovate[bot]`, Dependabot or Renovate): `deps: <title> (PR #p)`, body `Pull request: #p`, labels `labels` | `fileDependencyTickets` |
 | The developer merges it (`merge`, checks green) and hands it off; `handoff` needs it merged | `isDependencyTicket`, `merged` |
 
 ## `securityAlertTickets`: one ticket per open security alert

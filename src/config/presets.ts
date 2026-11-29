@@ -4,8 +4,9 @@ import samples from "../../flows/extensions/samples.json";
 import { ACTIONS } from "../core/actions";
 import type { Chart, FlowOptions } from "../core/chart";
 import { type Extension, extend } from "../core/extend";
-import { type FeaturesDoc, prune, resolve, type SamplesOptions } from "../core/features";
+import { type FeatureName, type FeaturesDoc, NEEDS, prune, resolve, type SamplesOptions } from "../core/features";
 import { GUARDS } from "../core/guards";
+import type { Capability } from "../ports/tracker";
 
 /** The one statechart: every part beyond the base is tagged with the switch that keeps it (docs/flows.md). */
 export const FLOW = { chart: flowChart as unknown as Chart, options: flowOptions as unknown as FlowOptions };
@@ -22,9 +23,13 @@ export type ExtensionRef = Extension | `builtin:${string}`;
  * its meaning: a preset name never switches anything on by itself.
  */
 export const PRESETS: Record<string, { chart: Chart; options: FlowOptions; start: FeaturesDoc }> = {
-  trunk: { ...FLOW, start: {} },
-  "pr-release": { ...FLOW, start: { pullRequests: true, releases: true } },
+  trunk: { ...FLOW, start: { dependencyTickets: true } },
+  "pr-release": { ...FLOW, start: { pullRequests: true, releases: true, dependencyTickets: true } },
 };
+
+/** A starting point's switches a tracker with these capabilities can do; the others are simply not applied. */
+export const startOf = (preset: string, caps: readonly Capability[]): FeaturesDoc =>
+  Object.fromEntries(Object.entries(PRESETS[preset].start).filter(([k]) => (NEEDS[k as FeatureName] ?? []).every((c) => caps.includes(c))));
 
 type FlowDoc = { flow: { preset: string } | { chart: Chart; options: FlowOptions }; features?: FeaturesDoc; extensions?: ExtensionRef[] };
 

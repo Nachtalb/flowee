@@ -985,7 +985,7 @@ exports[`every view in the terminal > 80x24: no overflow, no cut button, every b
 ┃ Create the workspace app?                                                    ┃
 ┃                                                                              ┃
 ┃ 📦 Repositories    acme/app on GitHub                                        ┃
-┃ 🔀 Way of working  Feature branches                                          ┃
+┃ 🔀 Way of working  Feature branches, Dependency updates                      ┃
 ┃ 💬 Tickets appear  in the terminal (flowee-tui): you first, more people in … ┃
 ┃ 🔑 GitHub token    checked                                                   ┃
 ┃ 🗝 Project key     a new one, shown once                                     ┃
@@ -1072,9 +1072,9 @@ exports[`every view in the terminal > 80x24: no overflow, no cut button, every b
 ┃                                                                              ┃
 ┃ ⬜ UI review · A change to the screens comes to you before                   ┃
 ┃ its ticket is closed.                                       [ ⚙️ Configure ] ┃
-┃ ⬜ Dependency updates · Each update pull request (e.g.                       ┃
-┃ from Dependabot) becomes a ticket an agent checks and                        ┃
-┃ merges.                                                     [ ⚙️ Configure ] ┃
+┃ ✅ Dependency updates · Each update pull                                     ┃
+┃ request (from Dependabot or Renovate) becomes                                ┃
+┃ a ticket an agent checks and merges. Opened                                  ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ more ━┛
 
  ? shows every key."
@@ -1120,7 +1120,7 @@ exports[`every view in the terminal > 80x24: no overflow, no cut button, every b
 ┃ Create the workspace widget?                                                 ┃
 ┃                                                                              ┃
 ┃ 📦 Repositories    acme/widget on GitHub                                     ┃
-┃ 🔀 Way of working  Single branch                                             ┃
+┃ 🔀 Way of working  Single branch, Dependency updates                         ┃
 ┃ 💬 Tickets appear  in the terminal (flowee-tui): you first, more people in … ┃
 ┃ 🔑 GitHub token    checked                                                   ┃
 ┃ 🗝 Project key     a new one, shown once                                     ┃
@@ -1200,7 +1200,7 @@ exports[`every view in the terminal > 80x24: no overflow, no cut button, every b
 ┃ 📂 app · ▶ running                                                           ▐
 ┃                                                                              ┃
 ┃ 📦 Repositories     acme/app                                  [ ✏️ Change ]  ┃
-┃ 🔀 Way of working   Feature branches                          [ ✏️ Change ]  ┃
+┃ 🔀 Way of working   Feature branches, Dependency updates      [ ✏️ Change ]  ┃
 ┃ 💬 Tickets appear   in the terminal (flowee-tui)                             ┃
 ┃ 🖥 Terminal people  Mia                                       [ 👥 People ]  ┃
 ┃ 🔑 GitHub token     never shown                               [ ✏️ Change ]  ┃
@@ -2855,8 +2855,9 @@ exports[`every view in the terminal > 140x40: no overflow, no cut button, every 
 │                                                │┃                                                                                        ┃
 │                                                │┃ ⬜ UI review · A change to the screens comes to you before its                         ┃
 │                                                │┃ ticket is closed.                                                     [ ⚙️ Configure ] ┃
-│                                                │┃ ⬜ Dependency updates · Each update pull request (e.g. from                            ┃
-│                                                │┃ Dependabot) becomes a ticket an agent checks and merges.              [ ⚙️ Configure ] ┃
+│                                                │┃ ✅ Dependency updates · Each update pull request (from                                 ┃
+│                                                │┃ Dependabot or Renovate) becomes a ticket an agent checks                               ┃
+│                                                │┃ and merges. Opened by: dependabot[bot], renovate[bot]     [ Switch off ] [ ⚙️ Change ] ┃
 │                                                │┃ ⬜ Security alerts · Each open Dependabot alert becomes a bug ticket,                  ┃
 │                                                │┃ also when no update pull request fixes it.                               [ Switch on ] ┃
 │                                                │┃ ⬜ User feedback · Tickets with the feedback label wait for you                        ┃
@@ -2865,7 +2866,6 @@ exports[`every view in the terminal > 140x40: no overflow, no cut button, every 
 │                                                │┃ 🧩 Custom steps · Steps and rules of your own, from an extension file.      [ 🧩 Add ] ┃
 │                                                │┃                                                                                        ┃
 │                                                │┃                           [ ◀ Back ] [ ▶ Next ] [ ✖ Cancel ]                           ┃
-│                                                │┃                                                                                        ┃
 │                                                │┃                                                                                        ┃
 │                                                │┃                                                                                        ┃
 │                                                │┃                                                                                        ┃
@@ -2932,7 +2932,7 @@ exports[`every view in the terminal > 140x40: no overflow, no cut button, every 
 │                                                │┃ Create the workspace app?                                                              ┃
 │                                                │┃                                                                                        ┃
 │                                                │┃ 📦 Repositories    acme/app on GitHub                                                  ┃
-│                                                │┃ 🔀 Way of working  Feature branches                                                    ┃
+│                                                │┃ 🔀 Way of working  Feature branches, Dependency updates                                ┃
 │                                                │┃ 💬 Tickets appear  in the terminal (flowee-tui): you first, more people in the menu    ┃
 │                                                │┃ 🔑 GitHub token    checked                                                             ┃
 │                                                │┃ 🗝 Project key     a new one, shown once                                               ┃
@@ -3067,8 +3067,9 @@ exports[`every view in the terminal > 140x40: no overflow, no cut button, every 
 │                                                │┃                                                                                        ┃
 │                                                │┃ ⬜ UI review · A change to the screens comes to you before its                         ┃
 │                                                │┃ ticket is closed.                                                     [ ⚙️ Configure ] ┃
-│                                                │┃ ⬜ Dependency updates · Each update pull request (e.g. from                            ┃
-│                                                │┃ Dependabot) becomes a ticket an agent checks and merges.              [ ⚙️ Configure ] ┃
+│                                                │┃ ✅ Dependency updates · Each update pull request (from                                 ┃
+│                                                │┃ Dependabot or Renovate) becomes a ticket an agent checks                               ┃
+│                                                │┃ and merges. Opened by: dependabot[bot], renovate[bot]     [ Switch off ] [ ⚙️ Change ] ┃
 │                                                │┃ ⬜ Security alerts · Each open Dependabot alert becomes a bug ticket,                  ┃
 │                                                │┃ also when no update pull request fixes it.                               [ Switch on ] ┃
 │                                                │┃ ⬜ User feedback · Tickets with the feedback label wait for you                        ┃
@@ -3077,7 +3078,6 @@ exports[`every view in the terminal > 140x40: no overflow, no cut button, every 
 │                                                │┃ 🧩 Custom steps · Steps and rules of your own, from an extension file.      [ 🧩 Add ] ┃
 │                                                │┃                                                                                        ┃
 │                                                │┃                           [ ◀ Back ] [ ▶ Next ] [ ✖ Cancel ]                           ┃
-│                                                │┃                                                                                        ┃
 │                                                │┃                                                                                        ┃
 │                                                │┃                                                                                        ┃
 │                                                │┃                                                                                        ┃
@@ -3114,12 +3114,12 @@ exports[`every view in the terminal > 140x40: no overflow, no cut button, every 
 │                                                │┃                                                                                        ┃
 │                                                │┃ Issues: read and write                                                                 ┃
 │                                                │┃ Contents: read                                                                         ┃
+│                                                │┃ Pull requests: read                                                                    ┃
 │                                                │┃ Webhooks: read and write                                                               ┃
 │                                                │┃                                                                                        ┃
 │                                                │┃                                [ 🔑 Create a token ↗ ]                                 ┃
 │                                                │┃                                                                                        ┃
 │                                                │┃                                [ ◀ Back ] [ ✖ Cancel ]                                 ┃
-│                                                │┃                                                                                        ┃
 │                                                │┃                                                                                        ┃
 │                                                │┃                                                                                        ┃
 │                                                │┃                                                                                        ┃
@@ -3147,7 +3147,7 @@ exports[`every view in the terminal > 140x40: no overflow, no cut button, every 
 │                                                │┃ Create the workspace widget?                                                           ┃
 │                                                │┃                                                                                        ┃
 │                                                │┃ 📦 Repositories    acme/widget on GitHub                                               ┃
-│                                                │┃ 🔀 Way of working  Single branch                                                       ┃
+│                                                │┃ 🔀 Way of working  Single branch, Dependency updates                                   ┃
 │                                                │┃ 💬 Tickets appear  in the terminal (flowee-tui): you first, more people in the menu    ┃
 │                                                │┃ 🔑 GitHub token    checked                                                             ┃
 │                                                │┃ 🗝 Project key     a new one, shown once                                               ┃
@@ -3275,7 +3275,7 @@ exports[`every view in the terminal > 140x40: no overflow, no cut button, every 
 │ Loading…                                       │┃ 📂 app · ▶ running                                                                     ┃
 │                                                │┃                                                                                        ┃
 │                                                │┃ 📦 Repositories     acme/app                                            [ ✏️ Change ]  ┃
-│                                                │┃ 🔀 Way of working   Feature branches                                    [ ✏️ Change ]  ┃
+│                                                │┃ 🔀 Way of working   Feature branches, Dependency updates                [ ✏️ Change ]  ┃
 │                                                │┃ 💬 Tickets appear   in the terminal (flowee-tui)                                       ┃
 │                                                │┃ 🖥 Terminal people  Mia                                                 [ 👥 People ]  ┃
 │                                                │┃ 🔑 GitHub token     never shown                                         [ ✏️ Change ]  ┃

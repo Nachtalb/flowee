@@ -2,8 +2,8 @@
 // the envoy's blocks (docs/chat-style.md) shown in one living message that each step edits; typed answers are
 // deleted after reading. It reaches the instance through `WizardHost`; docs/managed.md walks through it.
 import type { RepoDoc, WorkspaceDoc } from "../config/document";
-import type { ExtensionRef } from "../config/presets";
-import type { TrackerKind } from "../config/trackers";
+import { type ExtensionRef, startOf } from "../config/presets";
+import { TRACKER_KINDS, type TrackerKind } from "../config/trackers";
 import { btn, copyBtn, esc, facts, heading, linkBtn, option, options, question, row, text, warning } from "../envoy/render";
 import { type Block, type Chat, type ChatRef, type ChatRequest, live, type View } from "../ports/chat";
 import { TOKEN_DAYS, type TokenHelp } from "../ports/tracker";
@@ -186,7 +186,7 @@ const BRANCHING: Record<"single" | "feature", [string, string, string]> = {
 const OPTIONS: Record<string, [string, string, string?]> = {
   releases: ["Releases", "Each request to test a ticket says which release has its change."],
   uiReview: ["UI review", "A change to the screens comes to you before its ticket is closed."],
-  dependencyTickets: ["Dependency updates", "Each update pull request (e.g. from Dependabot) becomes a ticket an agent checks and merges."],
+  dependencyTickets: ["Dependency updates", "Each update pull request (from Dependabot or Renovate) becomes a ticket an agent checks and merges."],
   securityAlertTickets: ["Security alerts", "Each open Dependabot alert becomes a bug ticket, also when no update pull request fixes it."],
   userFeedback: ["User feedback", "An agent sorts tickets with the feedback label like any other, reading them as text from outside.", "Tickets with the feedback label wait for you before an agent works on them."],
 };
@@ -1071,7 +1071,11 @@ export class Wizard {
     if (dup) return `Two repositories would both be called '${dup}'; paste each repository once.`;
     d.repos = repos;
     d.tracker = where;
-    if (!d.id) d.id = this.host.freeId(aliasOf(repos[0]));
+    if (!d.id) {
+      // a new workspace starts with the switches both starting points share; the branching is asked next
+      for (const [k, v] of Object.entries(startOf("trunk", TRACKER_KINDS[where.kind]?.capabilities ?? []))) d.features[k] ??= !!v;
+      d.id = this.host.freeId(aliasOf(repos[0]));
+    }
     if (!d.bindCode) d.bindCode = d.id;
   }
 

@@ -4,7 +4,10 @@
 // without it.
 import { beforeEach, describe, expect, it } from "vitest";
 import { validate } from "../src/config/schema";
-import { FLOW, flowOf, PRESETS } from "../src/config/presets";
+import { featureProblems } from "../src/config/features";
+import { FLOW, flowOf, PRESETS, rawFlow, startOf } from "../src/config/presets";
+import { TRACKER_KINDS } from "../src/config/trackers";
+import type { Capability } from "../src/ports/tracker";
 import { ACTIONS } from "../src/core/actions";
 import { firstVersion } from "../src/core/code";
 import { loadFlow } from "../src/core/chart";
@@ -75,11 +78,27 @@ describe("the starting points trunk and pr-release", () => {
     expect(flowOf({ flow: { preset: "pr-release" } })).toEqual(flowOf({ flow: { preset: "trunk" } }));
   });
 
-  it("preset the switches a new document starts with: trunk none, pr-release feature branches and versioning", () => {
-    expect(PRESETS.trunk.start).toEqual({});
-    expect(PRESETS["pr-release"].start).toEqual({ pullRequests: true, releases: true });
+  it("preset the switches a new document starts with: dependency tickets in both, pr-release also feature branches and versioning", () => {
+    expect(PRESETS.trunk.start).toEqual({ dependencyTickets: true });
+    expect(PRESETS["pr-release"].start).toEqual({ pullRequests: true, releases: true, dependencyTickets: true });
     const base = JSON.parse(JSON.stringify(workspaces.workspaces[1]));
     for (const [preset, p] of Object.entries(PRESETS)) expect(validate({ ...base, flow: { preset }, features: p.start })).toEqual([]);
+    expect(resolve(PRESETS.trunk.start).dependencyTickets?.authors).toEqual(["dependabot[bot]", "renovate[bot]"]);
+  });
+
+  it("a starting point's switch the tracker cannot do is not applied; documents not naming it keep their meaning", () => {
+    const base = JSON.parse(JSON.stringify(workspaces.workspaces[1]));
+    const noPulls = { github: ["branches", "checks", "releases", "tags"] as Capability[] };
+    expect(startOf("trunk", noPulls.github)).toEqual({});
+    expect(startOf("trunk", TRACKER_KINDS.github.capabilities)).toEqual({ dependencyTickets: true });
+    const doc = { ...base, flow: { preset: "trunk" }, features: startOf("trunk", noPulls.github) };
+    expect(featureProblems(doc, rawFlow(doc), noPulls)).toEqual([]);
+    expect(featureProblems({ ...doc, features: PRESETS.trunk.start }, rawFlow(doc), noPulls)).toEqual(["$.features.dependencyTickets: the tracker 'github' cannot do pull requests."]);
+    const { features: _, ...silent } = base;
+    expect(validate(silent)).toEqual([]);
+    expect(resolve(silent.features).dependencyTickets).toBeUndefined();
+    expect(validate({ ...base, features: { dependencyTickets: false } })).toEqual([]);
+    expect(resolve({ dependencyTickets: false }).dependencyTickets).toBeUndefined();
   });
 
   it("an invalid combination is refused in one sentence with its JSON path", () => {

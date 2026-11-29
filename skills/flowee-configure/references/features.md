@@ -12,8 +12,8 @@ One flow, three independent choices, each written as switches under `features`:
 
 | `flow.preset` | Starts as | Write |
 |---|---|---|
-| `trunk` | Single branch, Versioning off | `features` left out |
-| `pr-release` | Feature branches with Versioning | `"features": {"pullRequests": true, "releases": true}` |
+| `trunk` | Single branch, Versioning off, dependency tickets | `"features": {"dependencyTickets": true}` |
+| `pr-release` | Feature branches with Versioning, dependency tickets | `"features": {"pullRequests": true, "releases": true, "dependencyTickets": true}` |
 
 Both names load the same chart, and a preset name never switches anything on by itself: write every switch the
 project uses in `features` (a `trunk` document may switch Versioning on, a `pr-release` one may leave everything
@@ -54,8 +54,8 @@ refused.
 | `features.uiReview.addedFiles` | array of globs | `[]` | A file added under one of them is a UI change (a new view). |
 | `features.uiReview.addedLines` | array of regular expressions | `[]` | An added line matching one is a UI change (`@Composable`). |
 | `features.uiReview.ignore` | array of globs | `[]` | Files never counted (`formats/**`, tests). |
-| `features.dependencyTickets` | `true` or object | off | The cron files one ticket per open pull request of these authors (`deps: <title> (PR #p)`, body `Pull request: #p`); its hand-off needs that pull request merged. |
-| `features.dependencyTickets.authors` | array | `["dependabot[bot]"]` | Pull request authors. |
+| `features.dependencyTickets` | `true` or object | on in both starting points | The cron files one ticket per open pull request of these authors (Dependabot or Renovate: `deps: <title> (PR #p)`, body `Pull request: #p`); its hand-off needs that pull request merged. Leave it out on a tracker without pull requests. |
+| `features.dependencyTickets.authors` | array | `["dependabot[bot]", "renovate[bot]"]` | Pull request authors. |
 | `features.dependencyTickets.labels` | array | `[]` | Labels the ticket gets (e.g. `not file related`). |
 | `features.securityAlertTickets` | `true` or object | off | Every open security alert of a repository (GitHub: Dependabot alerts) becomes one ticket in the first state (`security: <package> (<severity>): <summary> (alert #a)`, body `Security alert: #a`), never twice: a `dependabot_alert` delivery files a new one at once, a check of every open alert every `checkHours` catches the rest. A fixed or dismissed alert changes nothing; its ticket stays as it is. Needs the token permission **Dependabot alerts: read**; without it the owner is told once. GitLab repositories are skipped. |
 | `features.securityAlertTickets.labels` | array | `["bug"]` | Labels the ticket gets besides the first state's. |

@@ -183,21 +183,22 @@ A workspace is one JSON document. A minimal, complete one:
 | **More options**, each on its own | UI review (needs the paths that count as UI), dependency tickets (needs a tracker with pull requests), security alert tickets (GitHub's Dependabot alerts), user feedback (triaged automatically, or by a human first). | `uiReview`, `dependencyTickets`, `securityAlertTickets`, `userFeedback` |
 
 Two **named starting points** preset the switches of a new document: `trunk` starts as Single branch without
-Versioning (`features: {}`), `pr-release` as Feature branches with Versioning (`features: {"pullRequests": true,
-"releases": true}`). Both names load the same chart; a document's `features` are always its switches, so a preset
-name never switches anything on by itself and every document written before keeps its meaning.
+Versioning (`features: {"dependencyTickets": true}`), `pr-release` as Feature branches with Versioning (`features:
+{"pullRequests": true, "releases": true, "dependencyTickets": true}`); both start with dependency tickets, except on a
+tracker without pull requests. Both names load the same chart; a document's `features` are always its switches, so a
+preset name never switches anything on by itself and every document written before keeps its meaning.
 
 | Starting point (`flow.preset`) | Presets |
 |---|---|
-| `trunk` | Single branch, Versioning off: `features: {}` |
-| `pr-release` | Feature branches and Versioning: `features: {"pullRequests": true, "releases": true}` |
+| `trunk` | Single branch, Versioning off, dependency tickets: `features: {"dependencyTickets": true}` |
+| `pr-release` | Feature branches, Versioning, dependency tickets: `features: {"pullRequests": true, "releases": true, "dependencyTickets": true}` |
 
 | Feature | Adds |
 |---|---|
 | `pullRequests` | Feature branches: a branch and a pull request per ticket; hand-off needs the checks green; `pass` merges (or the developer does). |
 | `releases` | Versioning: which release contains a ticket; test cards held until it is released; a version line; a `tested` tag. |
 | `uiReview` | A `pass` that changes the UI goes past the owner first. |
-| `dependencyTickets` | One ticket per dependency pull request (e.g. Dependabot). |
+| `dependencyTickets` | One ticket per dependency pull request (Dependabot or Renovate); on in both starting points. |
 | `securityAlertTickets` | One ticket per open security alert (GitHub's Dependabot alerts), also when no pull request fixes it; needs the token permission **Dependabot alerts: read**. |
 | `userFeedback` | Tickets carrying the feedback label are triaged by the board automatically, or wait for a human first (`autoTriage`); formerly `untrustedReports`. |
 

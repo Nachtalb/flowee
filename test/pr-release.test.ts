@@ -305,6 +305,15 @@ describe("dependency tickets and a developer who merges", () => {
     expect(dev.last(n)).toBe(`Developer: Done.\n\nPull request: #1001, merged as ${merged.merged.slice(0, 7)}`);
   });
 
+  it("a Renovate pull request gets its ticket like a Dependabot one, once", async () => {
+    dev.commit("feat: base");
+    devCode.push("renovate/x-2.x");
+    devCode.pr("renovate/x-2.x", "Update dependency x to v2", "renovate[bot]");
+    await cron("deps");
+    await cron("deps");
+    expect([...dev.issues.values()].map((i) => [i.title, i.labels.map((l) => l.name), i.body?.includes("Pull request: #1001")])).toEqual([["deps: Update dependency x to v2 (PR #1001)", ["needs triage"], true]]);
+  });
+
   it("with merger developer: pr, merge with green checks, hand-off, the tester tests the main branch", async () => {
     dev.commit("feat: base");
     dev.add({ number: 1, state_label: "in development", title: "Dark mode" });

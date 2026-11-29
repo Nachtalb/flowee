@@ -100,7 +100,7 @@ export const DEFAULTS: { [K in FeatureName]-?: NonNullable<Features[K]> } = {
   pullRequests: { branch: "flowee/{n}", checks: [], method: "merge", merger: "flow", deleteBranch: true },
   releases: { source: "release", checks: [], skip: ["docs", "chore", "test"], hold: true, versionLine: true },
   uiReview: { paths: [], addedFiles: [], addedLines: [], ignore: [] },
-  dependencyTickets: { authors: ["dependabot[bot]"], labels: [] },
+  dependencyTickets: { authors: ["dependabot[bot]", "renovate[bot]"], labels: [] },
   securityAlertTickets: { labels: ["bug"], checkHours: 6 },
   userFeedback: { label: "feedback", role: "board", autoTriage: true },
 };
