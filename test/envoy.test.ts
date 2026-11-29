@@ -506,17 +506,21 @@ describe("new ticket (7, 43-46)", () => {
     expect(rich()).toHaveLength(1);
     expect(html(prompt)).toBe("<p>➕ New ticket: send text and files, then press 📨 File ticket</p>");
     expect(prompt.reply_markup).toEqual({ force_reply: true, input_field_placeholder: "What should be built or fixed…" });
-    await hook(msg("Dark mode is too dark\nThe text is unreadable."));
+    const words = msg("Dark mode is too dark\nThe text is unreadable.");
+    await hook(words);
+    const firstWords = words.message.message_id;
     expect(reactions()).toEqual(["✍"]);
     expect(html(rich().at(-1) as never)).toBe(newBar());
     tg.calls = [];
     await hook(press("F"));
-    // the prompt itself turns into the filing note: no deletion, no second message
-    const st = { id: prompt.id as number };
-    expect(tg.of("deleteMessage").map((d) => d.message_id)).not.toContain(st.id);
-    expect(rich().some((m) => html(m).includes("Filing"))).toBe(false);
+    // Telegram edits no forced-reply message: the prompt goes, one note answers his first words
+    expect(tg.of("editMessageText").some((e) => e.message_id === prompt.id)).toBe(false);
+    expect(tg.of("deleteMessage").map((d) => d.message_id)).toContain(prompt.id);
+    const notes = rich().filter((m) => html(m).includes("Filing"));
+    expect(notes).toHaveLength(1);
+    const st = notes[0] as Record<string, any>;
+    expect(st.reply_parameters).toMatchObject({ message_id: firstWords });
     expect(tg.of("editMessageText").filter((e) => e.message_id === st.id).map(html)).toEqual([
-      "<p>⏳ Filing your ticket…</p>",
       '<p>🆕 <a href="https://github.com/acme/shop/issues/1">#1</a> filed for the Board</p>',
     ]);
     const i = gh.issues.get(1)!;
@@ -540,15 +544,17 @@ describe("new ticket (7, 43-46)", () => {
     expect(html(rich().at(-1) as never)).toBe(nav(undefined, 0));
   });
 
-  it("a prompt that cannot be edited gives way to a separate filing note", async () => {
+  it("a prompt already gone still files; the note answers the first of several parts", async () => {
     await hook(press("t"));
-    const prompt = rich()[0].id as number;
-    await hook(msg("Export is slow"));
-    tg.refuse.editMessageText = "Bad Request: message to edit not found";
+    const first = msg("Export is slow");
+    await hook(first);
+    await hook(msg("Also for CSV."));
+    tg.refuse.deleteMessage = "Bad Request: message to delete not found";
     tg.calls = [];
     await hook(press("F"));
-    expect(tg.of("deleteMessage").map((d) => d.message_id)).toContain(prompt);
-    expect(rich().map(html)).toContain("<p>⏳ Filing your ticket…</p>");
+    const note = rich().find((m) => html(m) === "<p>⏳ Filing your ticket…</p>") as Record<string, any>;
+    expect(note.reply_parameters).toMatchObject({ message_id: first.message.message_id });
+    expect(html(tg.of("editMessageText").find((e) => e.message_id === note.id) as never)).toContain("filed for the Board");
     expect(gh.issues.get(1)?.title).toBe("Export is slow");
   });
 

@@ -205,6 +205,10 @@ export class FakeTelegram {
     }
     if (method === "deleteWebhook") delete this.hooks[bot];
     if (method in this.refuse) return Response.json({ ok: false, error_code: 400, description: this.refuse[method] }, { status: 400 });
+    // Telegram edits only messages without reply_markup or with an inline keyboard
+    const shown = this.chats.get(String(params.chat_id))?.get(Number(params.message_id));
+    if (method === "editMessageText" && shown?.markup && !shown.markup.inline_keyboard)
+      return Response.json({ ok: false, error_code: 400, description: "Bad Request: message can't be edited" }, { status: 400 });
     const result =
       method in this.answers
         ? this.answers[method]
