@@ -40,5 +40,6 @@ export const bindings: Record<string, string> = {
   KEYED2_KEY: hash("key-keyed2"),
   KEYED2_BOARD: hash("k2-board"),
   STRICT_KEY: hash("key-strict"),
+  KEYEDPR_KEY: hash("key-keyedpr"),
   FLOWEE_KEY: "key-test",
 };

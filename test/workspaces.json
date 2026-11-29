@@ -1310,6 +1310,35 @@
         "key": "STRICT_KEY",
         "secrets": "per-agent"
       }
+    },
+    {
+      "flowee": 1,
+      "id": "keyedpr",
+      "flow": {
+        "preset": "pr-release"
+      },
+      "features": {
+        "pullRequests": true,
+        "releases": true
+      },
+      "tracker": {
+        "type": "github",
+        "repos": [
+          "acme/keyedpr"
+        ],
+        "token": "GITHUB_TOKEN"
+      },
+      "owners": [
+        {
+          "name": "Ann"
+        }
+      ],
+      "sync": {
+        "webhooks": "off"
+      },
+      "agents": {
+        "key": "KEYEDPR_KEY"
+      }
     }
   ]
 }
