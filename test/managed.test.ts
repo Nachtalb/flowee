@@ -7,6 +7,7 @@ import { env, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test"
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Instance, Workspace } from "../src/runtime/cloudflare/worker";
 import worker from "../src/index";
+import { Telegram } from "../src/adapters/chat-telegram";
 import type { FakeGitHub, FakeTelegram } from "./fake";
 import { installHooks } from "./fake-hooks";
 import { setup } from "./helpers";
@@ -1706,13 +1707,14 @@ describe("the instance bot's profile", () => {
       {
         can_read_all_group_messages: false,
         can_join_groups: true,
-        has_topics_enabled: false,
-        has_topic_sidebar: false,
+        has_topics_enabled: true,
+        has_topic_sidebar: true,
         supports_inline_queries: false,
         can_manage_bots: true,
         callback_query_mode: "default",
       },
     ]);
+    expect(tg.of("getMe")).toHaveLength(1);
     expect(tg.of("setMyCommands")[0].scope).toEqual({ type: "all_private_chats" });
     expect(tg.of("setMyCommands")[0].commands.map((c: { command: string }) => c.command)).toEqual(["start", "setup"]);
     expect(tg.of("setWebhook")[0]).toMatchObject({ url: "https://flowee.test/telegram", allowed_updates: ["message", "callback_query", "managed_bot"] });
@@ -1721,6 +1723,37 @@ describe("the instance bot's profile", () => {
     const again = (await (await worker.fetch(new Request("https://flowee.test/setup"), menv())).json()) as Record<string, Record<string, string>>;
     expect(Object.values(again.instance).every((v) => v === "current")).toBe(true);
     expect(tg.calls).toEqual([]);
+  });
+
+  it("says so when Telegram keeps topics in private chats off, and tries again on the next /setup", async () => {
+    tg.answers.getMe = { id: 1, is_bot: true, first_name: "Flowee", has_topics_enabled: false };
+    const setupNow = async () => ((await (await worker.fetch(new Request("https://flowee.test/setup"), menv())).json()) as Record<string, Record<string, string>>).instance;
+    const off = await setupNow();
+    expect(off.settings).toBe("Telegram kept topics in private chats off for the instance bot; switch them on for the bot in BotFather and call /setup again.");
+    expect(off.name).toBe("set");
+    tg.answers.getMe = { id: 1, is_bot: true, first_name: "Flowee", has_topics_enabled: true };
+    tg.calls = [];
+    expect((await setupNow()).settings).toBe("set");
+    expect(tg.calls.map((c) => c.method)).toEqual(["setMySettings", "getMe"]);
+  });
+});
+
+describe("threads in a chat (Telegram forum topics)", () => {
+  const bot = () => new Telegram("1:t", "TG");
+
+  it("creates a thread by name and answers its id", async () => {
+    const id = await bot().createThread({ chat: "100" }, "shop");
+    expect(tg.of("createForumTopic")).toEqual([{ chat_id: "100", name: "shop" }]);
+    expect(id).toBeGreaterThan(0);
+  });
+
+  it("deletes a thread, and closes it when Telegram refuses the delete", async () => {
+    await bot().deleteThread({ chat: "100" }, 7);
+    expect(tg.of("deleteForumTopic")).toEqual([{ chat_id: "100", message_thread_id: 7 }]);
+    expect(tg.of("closeForumTopic")).toEqual([]);
+    tg.refuse.deleteForumTopic = "Bad Request: not enough rights to delete the topic";
+    await bot().deleteThread({ chat: "100" }, 8);
+    expect(tg.of("closeForumTopic")).toEqual([{ chat_id: "100", message_thread_id: 8 }]);
   });
 });
 

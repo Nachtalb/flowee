@@ -169,6 +169,7 @@ export class FakeTelegram {
     getManagedBotToken: "777:own-token",
     replaceManagedBotToken: "777:new-token",
     getManagedBotAccessSettings: { is_access_restricted: false },
+    getMe: { id: 1, is_bot: true, first_name: "Flowee", username: "flowee_test_bot", has_topics_enabled: true },
   };
   down = false;
   /** Methods Telegram refuses, with its description. */
@@ -211,6 +212,8 @@ export class FakeTelegram {
         ? { url: this.hooks[bot] ?? "" }
         : method === "getFile"
           ? { file_path: `files/${params.file_id}` }
+          : method === "createForumTopic"
+          ? { message_thread_id: ++this.id, name: params.name }
           : method.startsWith("send") || method === "editMessageText"
             ? { message_id: params.message_id ?? ++this.id }
             : true;

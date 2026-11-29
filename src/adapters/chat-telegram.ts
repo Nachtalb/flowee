@@ -246,6 +246,13 @@ export class Telegram implements Chat {
       callback_query_mode: "default",
     });
   }
+  async createThread(at: ChatRef, name: string) {
+    return (await this.call<{ message_thread_id: number }>("createForumTopic", { chat_id: at.chat, name: name.slice(0, 128) })).message_thread_id;
+  }
+  async deleteThread(at: ChatRef, thread: number) {
+    const t = { chat_id: at.chat, message_thread_id: thread };
+    await this.call("deleteForumTopic", t).catch(() => this.call("closeForumTopic", t));
+  }
   async sendFile(at: ChatRef, name: string, data: string, caption?: string, buttons?: Button[][]): Promise<number> {
     const form = new FormData();
     for (const [k, v] of Object.entries(this.to(at))) form.append(k, String(v));

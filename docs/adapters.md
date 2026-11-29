@@ -87,6 +87,9 @@ A chat adapter implements `Chat` (`src/ports/chat.ts`):
   `answer(query, toast?)`, `setCommands(commands, to?)`, `download(file)` (never put a token in an error).
 - Profile: `setName`, `setDescription`, `setShortDescription`, `setPhoto(png)`, `setWebhook(url, secret)`,
   `webhookUrl()`. A backend without one of them makes it a no-op.
+- Threads (optional): `createThread(to, name)` opens a thread in a chat and answers its id; `deleteThread(to,
+  thread)` deletes one and closes it instead when the chat refuses (Telegram: `createForumTopic`,
+  `deleteForumTopic`, `closeForumTopic`, also in private chats with topics on).
 
 The terminal backend (`Terminal`, docs/tui-protocol.md) is the same port over a store: every call becomes an
 event with a sequence number that terminals fetch, and its `answer` toast goes to the person who pressed.

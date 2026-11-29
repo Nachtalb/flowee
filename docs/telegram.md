@@ -32,7 +32,7 @@ whole group; typed commands are only answered inside the bound topic.
 |---|---|---|---|
 | `can_read_all_group_messages` | `false` | `false` | Privacy mode on. The envoy only needs commands and replies to its own messages, which bots receive in privacy mode; it never reads the rest of a group. |
 | `can_join_groups` | `true` | `true` | Workspaces may be bound to a group or one topic of it. |
-| `has_topics_enabled`, `has_topic_sidebar` | `false` | `false` | Private chats with the bot stay one plain chat: the envoy's bar and cards are one stream, and a topic per workspace in a private chat would split replies from cards. |
+| `has_topics_enabled`, `has_topic_sidebar` | `true` | `false` | The instance bot keeps one thread (topic) per workspace in a private chat, so several workspaces can share it (#21); the profile step reads the bot back with `getMe` and says so when `has_topics_enabled` stays `false`. An own bot serves one workspace, so its private chat stays one plain stream. |
 | `supports_inline_queries` | `false` | `false` | Flowee has no inline mode. |
 | `can_manage_bots` | `true` | `false` | Only the instance bot creates and manages workspace bots. |
 | `callback_query_mode` | `default` | `default` | Buttons always arrive with their message, which the envoy edits in place. |

@@ -845,13 +845,18 @@ export class InstanceHost implements InstanceApi {
     const secret = this.secrets.get(this.cfg.bot.webhookSecret);
     const p = this.cfg.profile ?? {};
     const done: Record<string, string> = {};
+    // `apply` answers a sentence when the change did not hold; the item is then tried again on the next setup
     const step = async (item: string, value: unknown, apply: () => Promise<unknown>) => {
       const h = hex(await sha256(JSON.stringify(value)));
       if (this.kv(`profile:${item}`) === h) {
         done[item] = "current";
         return;
       }
-      await apply();
+      const problem = await apply();
+      if (typeof problem === "string") {
+        done[item] = problem;
+        return;
+      }
       this.setKv(`profile:${item}`, h);
       done[item] = "set";
     };
@@ -864,8 +869,13 @@ export class InstanceHost implements InstanceApi {
     await step("description", about, () => tg.setDescription(about));
     await step("short_description", short, () => tg.setShortDescription(short));
     await step("commands", PRIVATE_COMMANDS, () => tg.setScopedCommands(PRIVATE_COMMANDS, "private"));
-    const settings = { readAllGroupMessages: false, canJoinGroups: true, topicsInPrivate: false, inline: false, manageBots: true };
-    await step("settings", settings, () => tg.setSettings(settings));
+    const settings = { readAllGroupMessages: false, canJoinGroups: true, topicsInPrivate: true, inline: false, manageBots: true };
+    await step("settings", settings, async () => {
+      await tg.setSettings(settings);
+      const me = await tg.call<{ has_topics_enabled?: boolean }>("getMe", {});
+      if (!me?.has_topics_enabled)
+        return "Telegram kept topics in private chats off for the instance bot; switch them on for the bot in BotFather and call /setup again.";
+    });
     const png = p.photo ? await (await fetch(p.photo)).arrayBuffer() : Uint8Array.from(atob(PHOTO), (c) => c.charCodeAt(0)).buffer;
     await step("photo", hex(await sha256(png)), () => tg.setPhoto(png));
     if (secret && this.cfg.transport !== "polling") {
