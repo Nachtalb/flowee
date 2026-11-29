@@ -332,6 +332,21 @@ export class Envoy implements Inbox {
     await this.refreshMenu().catch(() => {});
   }
 
+  /**
+   * The workspace was bound elsewhere (moved into its own thread): the open cards and the bar are sent again there,
+   * the old ones deleted where the chat allows; a card that cannot be sent stays queued for the next tick.
+   */
+  async moved(from: ChatRef) {
+    const tracked = [KV.nav, KV.card, KV.prompt, KV.find, KV.results, KV.new];
+    const old = this.rows<{ message_id: number }>(`SELECT message_id FROM messages WHERE n IN (SELECT n FROM inbox WHERE ${OPEN})`).map((r) => r.message_id);
+    for (const id of new Set([...tracked.map((k) => num(this.get(k))), ...old])) if (id !== undefined) await this.chat.remove(from, id).catch(() => {});
+    this.exec("DELETE FROM messages");
+    for (const k of [...tracked, KV.current, KV.history, KV.menu]) this.del(k);
+    this.exec(`UPDATE inbox SET status = 'queued' WHERE ${OPEN}`);
+    for (const it of this.openItems()) await this.sendCard(it.n).catch((e) => console.error("notification failed", it.n, e));
+    if (this.openCount()) await this.postNav(this.navView()).catch((e) => console.warn("bar", e));
+  }
+
   /** Replaces the bar with a new one at the bottom, as a reply to the current card. */
   private async postNav(view: View) {
     await this.deleteTracked(KV.nav);

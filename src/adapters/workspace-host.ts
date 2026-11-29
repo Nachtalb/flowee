@@ -71,6 +71,7 @@ export class WorkspaceHost {
   async configure(doc: WorkspaceDoc, sealed: Record<string, string>, publicUrl?: string) {
     const stored = this.store.rows<{ v: string }>("SELECT v FROM meta WHERE k = 'workspace'")[0]?.v;
     if (stored && stored !== doc.id) throw new Error(`this object belongs to the workspace '${stored}', not '${doc.id}'`);
+    const was = (JSON.parse(this.store.rows<{ v: string }>("SELECT v FROM meta WHERE k = 'doc'")[0]?.v ?? "null") as WorkspaceDoc | null)?.chat;
     // repositories the new document drops lose their webhooks (only the old runtime still has their trackers)
     const old = stored ? await this.unlock().then(() => this.runtime(doc.id).flow).catch(() => undefined) : undefined;
     const keep = new Set(repoList(doc).map((r) => r.repo));
@@ -101,6 +102,13 @@ export class WorkspaceHost {
     const gone = this.store.exec(`UPDATE claims SET touched = 0 WHERE touched > 0 AND instance NOT IN (${names.map(() => "?").join(", ") || "''"})`, ...names);
     this.reset();
     if (gone.rowsWritten || renewed) await this.room.wake(Date.now());
+    // bound to another chat or topic (moved into its own thread): the open cards follow
+    const where = (c?: WorkspaceDoc["chat"]) => c && JSON.stringify([c.managed ?? false, c.chatId, c.topicId ?? null]);
+    if (was && doc.chat && where(was) !== where(doc.chat)) {
+      await this.unlock();
+      const envoy = this.runtime(doc.id).envoy;
+      if (envoy) await this.lock(() => envoy.moved(was.topicId === undefined ? { chat: was.chatId } : { chat: was.chatId, topic: was.topicId }));
+    }
   }
 
   /** How the workspace learns of tracker changes (webhooks or polling), per repository. */

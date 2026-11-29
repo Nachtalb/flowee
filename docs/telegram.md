@@ -97,7 +97,12 @@ every `/setup` where it changed. Updates are routed by the path (which bot) and 
   or answer to an open setup step is answered with one message saying so and naming the workspaces' threads. When
   Telegram refuses the thread (topics off), the workspace keeps
   the whole private chat as before, and the setup says so in one sentence. A workspace bound to the whole private
-  chat before stays there. Standalone mode and a workspace's own bot keep one workspace per private chat.
+  chat (from before threads, or after a refused thread) is moved into a thread of its own on the instance's next
+  pass (the minute's tick, a deploy's `/setup`), once: its open cards and the bar are sent again in the thread and
+  the old messages in the general area deleted where Telegram allows; a refused thread is logged and tried again an
+  hour later. Removing a workspace, or binding it to another chat or topic, deletes the thread the bot opened for
+  it (`deleteForumTopic`, else `closeForumTopic`); a `chat.topicId` given in the document is never deleted.
+  Standalone mode and a workspace's own bot keep one workspace per private chat.
 - **A group or topic is a team.** Every member there works the inbox: presses the buttons, answers by replying to a
   card, sends files. Telegram delivers an update from that chat and topic, and that makes its sender a member;
   `chat.members` (user ids) narrows it to those people, the owners (`owners[].chat`) always count. Anyone else, and

@@ -1914,6 +1914,8 @@ describe("several workspaces in one private chat, each in its own thread", () =>
     expect((await bind("widget", "acme/widget")).body.message).toContain("another workspace is bound to the same chat and topic");
     // in the wizard: the workspace is made, the sentence shown
     await admin("DELETE", "/admin/workspaces/app");
+    // an earlier test's lib, still in its object, would follow the new binding with its open card
+    await runInDurableObject(env.WORKSPACE.get(env.WORKSPACE.idFromName("lib")), (o: Workspace) => o.host.wipe());
     await dm(200, "/setup");
     await dm(200, "acme/lib");
     await tap(200, "w:next:shared");
@@ -1925,6 +1927,82 @@ describe("several workspaces in one private chat, each in its own thread", () =>
     expect(screen(200)).toContain("<p>⚠️ Telegram did not open a thread for this workspace, so its tickets use the whole private chat.</p>");
     expect((await admin("GET", "/admin/workspaces/lib")).body.workspace.chat).toMatchObject({ chatId: "200" });
     expect((await admin("GET", "/admin/workspaces/lib")).body.workspace.chat.topicId).toBeUndefined();
+  });
+
+  const pass = () => worker.fetch(new Request("https://flowee.test/setup"), menv());
+  const topicOf = async (id: string) => (await admin("GET", `/admin/workspaces/${id}`)).body.workspace.chat.topicId as number | undefined;
+
+  it("a workspace bound to the whole private chat moves into a thread of its own on the next pass, its open cards with it", async () => {
+    tg.refuse.createForumTopic = "Bad Request: the chat is not a forum";
+    await bind("app", "acme/app", "App");
+    delete tg.refuse.createForumTopic;
+    const old: number[] = [];
+    for (const n of [1, 2]) {
+      app.add({ number: n, state_label: "board review" });
+      expect((await api("app-board", "/v1/escalate", { n, comment: CARD })).body).toMatchObject({ ok: true, telegram: "sent" });
+      const card = tg.sent("sendRichMessage").at(-1) as { id: number; message_thread_id?: number };
+      expect(card.message_thread_id).toBeUndefined();
+      old.push(card.id);
+    }
+    tg.calls = [];
+    await pass();
+    expect(tg.of("createForumTopic")).toEqual([{ chat_id: "100", name: "App" }]);
+    const topic = await topicOf("app");
+    expect(topic).toBeGreaterThan(0);
+    for (const id of old) expect(tg.of("deleteMessage")).toContainEqual({ chat_id: "100", message_id: id });
+    const there = tg.sent("sendRichMessage").filter((m) => m.message_thread_id === topic);
+    for (const n of [1, 2]) expect(there.some((m) => m.rich_message.html.includes(`#${n}`) && m.rich_message.html.includes("Blue or green?"))).toBe(true);
+    expect(there.at(-1)?.rich_message.html).toContain('data="n"');
+    // a reply in the thread reaches the workspace
+    await dm(100, "Green.", { message_thread_id: topic, reply_to_message: { message_id: there[0].id, from: { id: 999 } } });
+    expect(app.last(1)).toBe("Owner: Green.");
+    // a second pass leaves it alone
+    tg.calls = [];
+    const reads = app.auth.length;
+    await pass();
+    expect(tg.calls).toEqual([]);
+    expect(app.auth.length).toBe(reads);
+  });
+
+  it("a refused thread leaves the workspace in the whole chat and is tried again on a later pass", async () => {
+    tg.refuse.createForumTopic = "Bad Request: the chat is not a forum";
+    await bind("app", "acme/app", "App");
+    tg.calls = [];
+    await pass();
+    expect(tg.of("createForumTopic")).toHaveLength(1);
+    expect(await topicOf("app")).toBeUndefined();
+    // within the hour no new try; after it, the thread is made
+    tg.calls = [];
+    await pass();
+    expect(tg.of("createForumTopic")).toEqual([]);
+    delete tg.refuse.createForumTopic;
+    await runInDurableObject(env.INSTANCE.get(env.INSTANCE.idFromName("instance")), (o: Instance) => void o.host.store.exec("UPDATE kv SET v = '0' WHERE k = 'unthreaded:app'"));
+    await pass();
+    expect(tg.of("createForumTopic")).toEqual([{ chat_id: "100", name: "App" }]);
+    expect(await topicOf("app")).toBeGreaterThan(0);
+  });
+
+  it("removing or rebinding a workspace deletes the thread the bot made for it, never a topic given in the document", async () => {
+    await bind("app", "acme/app", "App");
+    await bind("widget", "acme/widget");
+    const [a, w] = [await topicOf("app"), await topicOf("widget")];
+    tg.calls = [];
+    await admin("DELETE", "/admin/workspaces/app");
+    expect(tg.of("deleteForumTopic")).toEqual([{ chat_id: "100", message_thread_id: a }]);
+    // rebound to a group: its thread goes; bound back, it gets a new one
+    tg.calls = [];
+    expect((await admin("PUT", "/admin/workspaces/widget", { ...ws("widget", "acme/widget"), chat: { ...ws("widget", "acme/widget").chat, chatId: "-1001" } })).status).toBe(200);
+    expect(tg.of("deleteForumTopic")).toEqual([{ chat_id: "100", message_thread_id: w }]);
+    await bind("widget", "acme/widget");
+    expect(tg.of("createForumTopic")).toEqual([{ chat_id: "100", name: "widget" }]);
+    // a topic the document gives is the owner's: kept on rebinding and on removal
+    const given = { ...ws("lib", "acme/lib"), chat: { ...ws("lib", "acme/lib").chat, topicId: 77 } };
+    expect((await admin("PUT", "/admin/workspaces/lib", given)).status).toBe(200);
+    tg.calls = [];
+    expect((await admin("PUT", "/admin/workspaces/lib", { ...given, chat: { ...given.chat, chatId: "-1002" } })).status).toBe(200);
+    await admin("DELETE", "/admin/workspaces/lib");
+    expect(tg.of("deleteForumTopic")).toEqual([]);
+    expect(tg.of("closeForumTopic")).toEqual([]);
   });
 });
 

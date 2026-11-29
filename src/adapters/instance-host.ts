@@ -111,6 +111,7 @@ export class InstanceHost implements InstanceApi {
   private async push(id: string) {
     const doc = this.registry.get(id);
     if (!doc) return;
+    await this.unthread(id);
     const names = secretNames(doc);
     const sealed = Object.fromEntries(this.store.rows<{ name: string; sealed: string }>("SELECT name, sealed FROM vault").filter((r) => names.includes(r.name)).map((r) => [r.name, r.sealed]));
     await this.stub(id).configure(doc, sealed, this.cfg.publicUrl);
@@ -119,21 +120,56 @@ export class InstanceHost implements InstanceApi {
   /**
    * A workspace bound to a private chat with this bot and no topic gets a thread of its own there, named after it,
    * written into the document as `chat.topicId` (docs/telegram.md); one sentence when Telegram refused the thread.
-   * One bound to the whole chat already stays there.
    */
   private async thread(doc: WorkspaceDoc): Promise<string | undefined> {
     const c = doc.chat;
     if (!c || c.managed || c.topicId !== undefined || !/^\d+$/.test(c.chatId)) return;
-    const made = JSON.parse(this.kv(`thread:${doc.id}`) ?? "null") as { chat: string; topic: number } | null;
+    const made = this.made(doc.id);
     if (made?.chat === c.chatId) return void (c.topicId = made.topic);
-    const before = this.registry.get(doc.id)?.chat;
-    if (before && !before.managed && before.chatId === c.chatId && before.topicId === undefined) return;
     try {
       c.topicId = await this.main().createThread({ chat: c.chatId }, doc.name ?? doc.id);
     } catch {
       return "Telegram did not open a thread for this workspace, so its tickets use the whole private chat.";
     }
     this.setKv(`thread:${doc.id}`, JSON.stringify({ chat: c.chatId, topic: c.topicId }));
+  }
+
+  private made = (id: string) => JSON.parse(this.kv(`thread:${id}`) ?? "null") as { chat: string; topic: number } | null;
+
+  /** The thread this bot opened for a workspace goes once the workspace is removed or bound elsewhere. */
+  private async unthread(id: string) {
+    const made = this.made(id);
+    const c = this.registry.get(id)?.chat;
+    if (!made || (c && !c.managed && c.chatId === made.chat && c.topicId === made.topic)) return;
+    await this.main()
+      .deleteThread({ chat: made.chat }, made.topic)
+      .catch((e) => console.warn(`The thread of ${id} was not deleted: ${e instanceof Error ? e.message : e}`));
+    this.store.exec("DELETE FROM kv WHERE k = ?", `thread:${id}`);
+  }
+
+  /**
+   * Workspaces bound to the whole private chat before threads existed move into a thread of their own; a refused
+   * thread is tried again an hour later.
+   */
+  private async moveIntoThreads() {
+    for (const w of this.registry.list()) {
+      const c = w.chat;
+      if (!c || c.managed || c.topicId !== undefined || !/^\d+$/.test(c.chatId)) continue;
+      if (Number(this.kv(`unthreaded:${w.id}`) ?? 0) > Date.now() - 3600e3) continue;
+      const doc = structuredClone(w);
+      const why = await this.thread(doc);
+      if (why) {
+        console.warn(`${w.id}: ${why}`);
+        this.setKv(`unthreaded:${w.id}`, String(Date.now()));
+        continue;
+      }
+      try {
+        this.registry.import(doc);
+        await this.push(w.id);
+      } catch (e) {
+        console.error("moving into a thread", w.id, e);
+      }
+    }
   }
 
   private main() {
@@ -385,8 +421,9 @@ export class InstanceHost implements InstanceApi {
       setPaused: async (id, v) => reg.setPaused(id, v),
       async remove(id) {
         reg.remove(id);
+        await self.unthread(id);
         for (const r of self.store.rows<{ name: string }>("SELECT name FROM vault WHERE ws = ?", id)) self.dropSecret(r.name);
-        self.store.exec("DELETE FROM kv WHERE k = ?", `bot:${id}`);
+        self.store.exec("DELETE FROM kv WHERE k IN (?, ?)", `bot:${id}`, `unthreaded:${id}`);
         await self.stub(id).wipe();
       },
       async rotate(id, instance) {
@@ -937,6 +974,7 @@ export class InstanceHost implements InstanceApi {
         tg.call("setWebhook", { url, secret_token: secret, allowed_updates: INSTANCE_UPDATES }),
       );
     }
+    await this.moveIntoThreads();
     // wizard sessions older than a day are gone; the wizard says so when one is touched again
     this.store.exec("DELETE FROM sessions WHERE ts < ?", Date.now() - 7 * 24 * 3600e3);
     this.store.exec("DELETE FROM updates WHERE ts < ?", Date.now() - 7 * 24 * 3600e3);

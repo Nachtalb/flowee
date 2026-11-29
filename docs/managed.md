@@ -145,8 +145,13 @@ webhook set again) and 🔐 access (`get/setManagedBotAccessSettings`: only me /
 ignored); ⚡ instant updates: the screen says `⚡ Instant updates: on`, or `off for <alias> (<reason>)` with **⚡ Turn
 on instant updates**, which names the token permission Flowee lacks to register the tracker's webhook itself and
 offers the webhook's address and a new secret (shown once) to paste into the tracker by hand (docs/webhooks.md);
-🧩 custom steps (the workspace's extensions by name, ✏️ Change opens the same screen to add or remove one); 🗑 delete (confirmed; the configuration, secrets, stored state and the webhooks Flowee registered go, the
-repositories stay).
+🧩 custom steps (the workspace's extensions by name, ✏️ Change opens the same screen to add or remove one); 🗑 delete (confirmed; the configuration, secrets, stored state, the webhooks Flowee registered and the thread
+the bot opened for it in the private chat go, the repositories stay). Bound to another chat, a group or a topic given
+in the document, a workspace's bot-made thread is deleted too (closed where Telegram refuses the delete); a topic
+given in the document is never deleted. A workspace bound to the whole private chat with the instance bot before
+threads existed is moved into a thread of its own on the instance's next pass (the minute's tick or a deploy's
+`/setup`): its open cards and the bar are sent again in the thread and the old ones deleted where Telegram allows
+(docs/telegram.md, "Groups and topics").
 
 ## Who may do what
 
