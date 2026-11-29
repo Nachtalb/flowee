@@ -504,7 +504,10 @@ describe("new ticket (7, 43-46)", () => {
     await hook(press("t"));
     const [prompt] = rich();
     expect(rich()).toHaveLength(1);
-    expect(html(prompt)).toBe("<p>➕ New ticket: send text and files, then press 📨 File ticket</p>");
+    // ✖ Cancel from the start
+    expect(html(prompt)).toBe(
+      '<p>➕ New ticket: send text and files, then press 📨 File ticket</p><tg-button-row align="center"><tg-button type="callback_data" data="X">✖ Cancel</tg-button></tg-button-row>',
+    );
     // no forced reply: Telegram edits only messages without one, and a plain message reaches the draft
     expect(prompt.reply_markup).toBeUndefined();
     await hook(msg("Dark mode is too dark\nThe text is unreadable."));
@@ -553,20 +556,27 @@ describe("new ticket (7, 43-46)", () => {
     expect(gh.issues.get(1)?.title).toBe("Export is slow");
   });
 
-  it("with a card on screen ➕ and /new send one prompt, tied to nothing; a reply to the draft bar adds to the draft", async () => {
+  it("with a card on screen ➕ and /new end its forced reply and send one prompt, tied to nothing; a reply to the draft bar adds to the draft", async () => {
     await escalated();
     const { card, bar } = await start();
     const deleted: unknown[] = [];
     for (const ask of [press("t"), msg("/new")]) {
       tg.calls = [];
       await hook(ask);
-      deleted.push(...tg.of("deleteMessage").map((d) => d.message_id));
-      expect(rich()).toHaveLength(1);
-      expect(rich()[0].reply_markup).toBeUndefined();
-      expect(rich()[0].reply_parameters).toBeUndefined();
+      const gone = tg.of("deleteMessage").map((d) => d.message_id);
+      deleted.push(...gone);
+      // the card's forced reply ends with a removed keyboard, on a message deleted at once
+      const [clear, p] = rich();
+      expect(rich()).toHaveLength(2);
+      expect(clear.reply_markup).toEqual({ remove_keyboard: true });
+      expect(gone).toContain(clear.id);
+      expect(gone).not.toContain(card);
+      expect(p.reply_markup).toBeUndefined();
+      expect(p.reply_parameters).toBeUndefined();
+      expect(html(p)).toContain('data="X">✖ Cancel');
     }
     expect(deleted).toContain(bar);
-    const prompt = rich()[0].id as number;
+    const prompt = rich()[1].id as number;
     tg.calls = [];
     await hook(msg("Export is slow", prompt));
     expect(reactions()).toEqual(["✍"]);

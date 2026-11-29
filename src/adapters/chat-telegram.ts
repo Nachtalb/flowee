@@ -183,6 +183,11 @@ export class Telegram implements Chat {
     await this.call("deleteMessage", { chat_id: at.chat, message_id: id });
   }
 
+  /** A removed keyboard ends the forced reply too; Telegram cannot edit the message carrying it, so it goes at once. */
+  async endReply(at: ChatRef) {
+    await this.remove(at, await this.view(at, [{ html: "<p>➕</p>" }], { removeKeyboard: true }));
+  }
+
   async dropButtons(at: ChatRef, id: number) {
     await this.call("editMessageReplyMarkup", { chat_id: at.chat, message_id: id, reply_markup: { inline_keyboard: [] } });
   }

@@ -154,6 +154,8 @@ export interface Chat {
   deleteThread?(to: ChatRef, thread: number): Promise<void>;
   /** A document message; `buttons`: rows of inline buttons under it (a press carries this message's id). */
   sendFile?(to: ChatRef, name: string, data: string, caption?: string, buttons?: Button[][]): Promise<number>;
+  /** Ends the reply mode a forced reply left in the input box (Telegram); a chat without one leaves it out. */
+  endReply?(to: ChatRef): Promise<void>;
   /** A side view kept beside the conversation (the terminal's inbox pane): the open items, set whenever they change. */
   panel?(to: ChatRef, view: View): Promise<void>;
   download(file: FileRef): Promise<ArrayBuffer>;

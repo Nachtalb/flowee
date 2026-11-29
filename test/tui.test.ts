@@ -103,6 +103,7 @@ describe("one person", () => {
       await c.press("➕ New ticket");
     });
     expect(c.c.replyTarget()?.reply).toBe("What should be built or fixed…");
+    expect(JSON.stringify(c.c.replyTarget()?.view)).toContain('"label":"✖ Cancel"');
     await c.type("Dark mode please");
     await c.press("📨 File ticket");
     expect([...f.desk.issues.values()].map((i) => i.title)).toContain("Dark mode please");

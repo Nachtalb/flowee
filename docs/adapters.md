@@ -85,6 +85,8 @@ A chat adapter implements `Chat` (`src/ports/chat.ts`):
   renders `plain(view)` (text plus keyboard rows, exported by the port) and fakes `details` by showing it.
 - `remove`, `dropButtons`, `react`,
   `answer(query, toast?)`, `setCommands(commands, to?)`, `download(file)` (never put a token in an error).
+- `endReply(to)` (optional): ends the reply mode a forced reply left in the input box (Telegram: a message with
+  `remove_keyboard`, deleted at once).
 - Profile: `setName`, `setDescription`, `setShortDescription`, `setPhoto(png)`, `setWebhook(url, secret)`,
   `webhookUrl()`. A backend without one of them makes it a no-op.
 - Threads (optional): `createThread(to, name)` opens a thread in a chat and answers its id; `deleteThread(to,

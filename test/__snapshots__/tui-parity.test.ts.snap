@@ -766,11 +766,11 @@ exports[`every view in the terminal > 80x24: no overflow, no cut button, every b
 └──────────────────────────────────────────────────────────────────────────────┘
 ┏━ Flowee ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃ Fetching the inbox…                                                          ┃
-┃ ┏━ Notices · Esc closes ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┃
-┃ ┃ 11-23 09:00                                                              ┃ ┃
-┃ ┃ ➕ New ticket: send text and files, then press 📨 File ticket            ┃ ┃
-┃ ┃                                                                          ┃ ┃
-┃ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
+┃ n opens the next item, t writes a new ticket, l lists them all, ? shows      ┃
+┃ every key.                                                                   ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
@@ -779,8 +779,8 @@ exports[`every view in the terminal > 80x24: no overflow, no cut button, every b
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-
- 🔔 ➕ New ticket: send text and files, then press 📨 File ticket     ! 1 notice"
+  x  ✖ Cancel
+ ? shows every key."
 `;
 
 exports[`every view in the terminal > 80x24: no overflow, no cut button, every button reachable > walk 10 80x24 1`] = `
@@ -2599,11 +2599,11 @@ exports[`every view in the terminal > 140x40: no overflow, no cut button, every 
 │                                                │┃                                                                                        ┃
 │                                                │┃                                                                                        ┃
 │                                                │┃                                                                                        ┃
-│                        ┏━ Notices · Esc closes ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓                        ┃
-│                        ┃ 11-23 09:00                                                                            ┃                        ┃
-│                        ┃ ➕ New ticket: send text and files, then press 📨 File ticket                          ┃                        ┃
-│                        ┃                                                                                        ┃                        ┃
-│                        ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
 │                                                │┃                                                                                        ┃
 │                                                │┃                                                                                        ┃
 │                                                │┃                                                                                        ┃
@@ -2620,8 +2620,8 @@ exports[`every view in the terminal > 140x40: no overflow, no cut button, every 
 │                                                │┃                                                                                        ┃
 │                                                │┃                                                                                        ┃
 └────────────────────────────────────────────────┘┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-
- 🔔 ➕ New ticket: send text and files, then press 📨 File ticket                                                                 ! 1 notice"
+  x  ✖ Cancel
+ ? shows every key."
 `;
 
 exports[`every view in the terminal > 140x40: no overflow, no cut button, every button reachable > walk 10 140x40 1`] = `

@@ -812,8 +812,11 @@ export class Envoy implements Inbox {
     await this.deleteTracked(KV.new);
     // one message, the bar comes with the first part; no forced reply, so the prompt can become the filing note
     await this.deleteTracked(KV.nav);
+    // a card or the search prompt left his input box replying to it
+    if (this.get(KV.card) !== undefined || this.get(KV.find) !== undefined) await this.chat.endReply?.(this.at).catch((e) => console.warn("reply mode not ended", e));
     if (this.get(KV.newDraft) === undefined) this.set(KV.newDraft, "");
-    this.set(KV.new, await this.say("➕ New ticket: send text and files, then press 📨 File ticket", { placeholder: "What should be built or fixed…" }));
+    const prompt = [...paragraphs("➕ New ticket: send text and files, then press 📨 File ticket"), row(btn("✖ Cancel", "X"))];
+    this.set(KV.new, await this.chat.view(this.at, prompt, { placeholder: "What should be built or fixed…" }));
     return undefined;
   }
 

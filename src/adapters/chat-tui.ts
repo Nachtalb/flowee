@@ -280,6 +280,9 @@ export class Tee implements Chat {
     const id = this.tg.sendFile ? await this.tg.sendFile(to, name, data, caption, buttons) : undefined;
     return this.term.file(id, name, data, caption);
   }
+  endReply(to: ChatRef) {
+    return this.tg.endReply?.(to) ?? Promise.resolve();
+  }
   panel(to: ChatRef, view: View) {
     return this.term.panel(to, view);
   }
