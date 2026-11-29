@@ -354,6 +354,19 @@ a ticket branch pushes that branch and never the main branch; the client never m
 the ticket's branch with `branch N`, so `pass` sends its head as the build. Samples and untrusted text:
 `found N PATH…`, `triage N [--samples] [PATH…]`, `unobtainable N`, `needsamples N`, `checked N`.
 
+| Role | Commands |
+|---|---|
+| everyone | `whoami`, `queue`, `show N`, `next`, `heartbeat N`, `release N`, `file TITLE` |
+| the project key | `roles`, `agents`, `agents add ROLE [NAME]`, `agents rename OLD NEW`, `agents pause\|resume\|remove NAME` |
+| developer | `gates`, `commit N MSG`, `push`, `handoff N`, `stuck N`; with pull requests `branch N`, `pr N`, `checks N`, `merge N` |
+| tester | `gates`, `pass N [--owner-check]`, `fail N`, `stuck N` |
+| board | `triage N`, `spec N`, `sendback N`, `rework N`, `retest N`, `escalate N`, `approve N`, `drop N`, `postpone N`, `resume N`; `needsamples N`, `checked N` |
+| sampler | `found N PATH…`, `unobtainable N` |
+| owner | `answer N` (usually through the chat) |
+
+Comments and bodies come on stdin. `busy` tells whether the clone has fresh uncommitted work (younger than
+`busy_hours`), so a scheduler can skip a run while the previous one is still at work.
+
 Exit codes: 0 ok, 2 refused, 1 failure, 3 `next` found nothing. `pass` sends `HEAD` as the build and refuses
 locally unless `flowee.py gates` passed on a clean `HEAD`; `commit` refuses unless the gates passed on exactly
 the working tree; `push` only ever pushes to the clone's own `origin`.

@@ -496,8 +496,9 @@ More checks (webhooks, the managed configuration API, the bot's profile):
    user's password manager, wrangler never shows them again). The project key's digest from the file of 3.4:
    `python3 -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1]).read().strip().encode()).hexdigest())' ~/.secrets/flowee/acme/key | bunx wrangler secret put ACME_KEY`.
    `bunx wrangler secret list` then names every one.
-4. `bun run deploy`: it validates, deploys, and calls `<publicUrl>/setup`, printing each bot profile step `set` or
-   `current` (managed: also `settings`, which turns on bot management, so BotFather needs no step). Tracker webhooks
+4. `bun run deploy`: it validates, deploys, and calls `<publicUrl>/setup`, printing each bot profile step (`name`,
+   `description`, `short_description`, `commands`, `photo`, `webhook`) `set` or `current` (managed: also
+   `settings`, which turns on bot management, so BotFather needs no step). Tracker webhooks
    register within a minute when `FLOWEE_KEY` is set and the token may manage webhooks; otherwise the workspace
    polls.
    Deploying from a fork's GitHub Actions instead: `.github/workflows/deploy.yml`, started by hand with
