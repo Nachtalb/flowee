@@ -17,8 +17,8 @@ export interface ManageHost extends WizardHost {
   removePerson?(id: string, person: string): Promise<void>;
   /** A one-time code that makes whoever redeems it a manager of the workspace (24 hours, one use). */
   invite?(id: string, by: string): Promise<string>;
-  /** Redeems an invite code: the workspace the user manages now, or undefined for a used, expired or unknown code. */
-  redeem?(code: string, user: string): Promise<string | undefined>;
+  /** Redeems an invite code: the workspace the user manages now (`already`: managed before, the code stays unused), or undefined for a used, expired or unknown code. */
+  redeem?(code: string, user: string): Promise<{ id: string; already: boolean } | undefined>;
   /** A claim link's code: the draft over its pending workspace, bound to the user from now on, or one sentence why not. */
   claim?(code: string, user: string, username?: string): Promise<Draft | string>;
   /** The workspace's `managers`, rewritten. */
@@ -259,8 +259,11 @@ export class Manager {
 
   /** `/start <code>` of an invite link: the user manages the workspace now, or one sentence why not. */
   async redeem(user: string, at: ChatRef, invite: string) {
-    const id = await this.host.redeem?.(invite, user);
-    if (!id) return this.show(user, at, [heading("⚠️", "Invite not valid"), text("This invite is used up or expired; ask a manager of the workspace for a new one."), mine()], true);
+    const r = await this.host.redeem?.(invite, user);
+    if (!r) return this.show(user, at, [heading("⚠️", "Invite not valid"), text("This invite is used up or expired; ask a manager of the workspace for a new one."), mine()], true);
+    const { id } = r;
+    if (r.already)
+      return this.show(user, at, [heading("🧑‍💼", `You already manage ${code(id)}`), text("The link still works once, for the person it is meant for."), row(b("📂 Open it", `ws:${id}`))], true);
     return this.show(
       user,
       at,

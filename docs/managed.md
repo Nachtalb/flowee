@@ -134,7 +134,8 @@ manager by name, the creator's saying `set it up` without a remove button, ➖ R
 from then on that person gets the refusal above), and ➕ Add a manager: a one-time invite link
 `https://t.me/<bot>?start=<code>` (a link button and 📋 Copy), valid for 24 hours and one person, kept only as the
 code's SHA-256; whoever opens it and presses Start is added to `managers` and told so in one message, the inviting
-manager gets the toast `🧑‍💼 <name> manages <id> now` with their next press, and a used, expired or unknown code
+manager gets the toast `🧑‍💼 <name> manages <id> now` with their next press, someone who manages it already (the
+inviter pressing their own link) is told `You already manage <id>` and the link stays unused, and a used, expired or unknown code
 answers `This invite is used up or expired; ask a manager of the workspace for a new one.`); any manager may remove
 any other one and themselves, nobody the creator; 📤 export; own bot: ♻️ a new token (`replaceManagedBotToken`,
 webhook set again) and 🔐 access (`get/setManagedBotAccessSettings`: only me / everyone); ⏸ pause / ▶ resume

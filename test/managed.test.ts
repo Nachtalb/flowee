@@ -1152,6 +1152,13 @@ describe("the management menu: one living message", () => {
         ROW(CB("« Back", "m:mg:app")),
       ].join(""),
     );
+    // the creator opening their own link: told so, the link stays for Bea, no notice
+    await say(100, `/start ${code}`, "U");
+    expect(screen(100)).toBe(
+      ["<p>🧑‍💼 <b>You already manage <code>app</code></b></p>", "<p>The link still works once, for the person it is meant for.</p>", ROW(CB("📂 Open it", "m:ws:app"))].join(""),
+    );
+    await tap(100, "m:ws:app");
+    expect(tg.of("answerCallbackQuery").at(-1)?.text).toBeUndefined();
     await say(300, `/start ${code}`, "Bea");
     expect(screen(300)).toBe(
       [

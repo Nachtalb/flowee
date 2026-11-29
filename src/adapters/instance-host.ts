@@ -197,14 +197,16 @@ export class InstanceHost implements InstanceApi {
       async redeem(code, user) {
         const k = `invite:${hex(await sha256(code))}`;
         const raw = self.kv(k);
-        self.store.exec("DELETE FROM kv WHERE k = ?", k);
         const inv = raw ? (JSON.parse(raw) as { ws: string; by: string; ts: number }) : undefined;
         const doc = inv && inv.ts > Date.now() - TTL ? reg.get(inv.ws) : undefined;
+        // someone who manages it already (the inviter pressing their own link) leaves it for the one it is meant for
+        if (doc && (reg.owner(doc.id) === user || doc.managers?.includes(user))) return { id: doc.id, already: true };
+        self.store.exec("DELETE FROM kv WHERE k = ?", k);
         if (!inv || !doc) return undefined;
-        if (reg.owner(doc.id) !== user && !doc.managers?.includes(user)) await host.setManagers?.(doc.id, [...(doc.managers ?? []), user]);
+        await host.setManagers?.(doc.id, [...(doc.managers ?? []), user]);
         // the inviting manager hears it with their next press
         self.setKv(`joined:${inv.by}`, `🧑‍💼 ${self.kv(`name:${user}`) ?? user} manages ${doc.id} now`);
-        return doc.id;
+        return { id: doc.id, already: false };
       },
       async claim(code, user, username) {
         const k = hex(await sha256(code));
