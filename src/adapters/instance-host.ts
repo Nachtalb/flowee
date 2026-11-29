@@ -186,6 +186,7 @@ export class InstanceHost implements InstanceApi {
       async removePerson(id, pid) {
         const doc = structuredClone(reg.get(id) as WorkspaceDoc);
         const people = (doc.tui?.people ?? []).filter((p) => p.id !== pid);
+        if (people.length === (doc.tui?.people ?? []).length) throw new Error(`The workspace '${id}' has no person '${pid}'.`);
         if (!people.length) throw new Error("The last person stays: add another one first.");
         doc.tui = { people };
         reg.import(doc);

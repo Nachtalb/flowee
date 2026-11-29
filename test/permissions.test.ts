@@ -730,6 +730,15 @@ describe("edge cases", () => {
     expect(toast()).toBe("⚠️ The last person stays: add another one first.");
     expect(await people()).toEqual(["ben"]);
   });
+
+  it("removing a person the workspace does not have is refused and changes nothing", async () => {
+    await world();
+    await dm(777, "/start");
+    const before = await people();
+    await tap(777, "m:pplrm:app:ghost:yes");
+    expect(toast()).toBe("⚠️ The workspace 'app' has no person 'ghost'.");
+    expect(await people()).toEqual(before);
+  });
 });
 
 describe("the standalone mode: none of the management is reachable", () => {
