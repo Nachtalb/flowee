@@ -184,5 +184,5 @@ describe("every view in the terminal", () => {
         }
         expect(picked.size, `${name}: reachable targets`).toBe(laid.targets.length);
       }
-    });
+    }, 30_000); // a full redraw per arrow key over every view: ~0.5 s alone, past 5 s in a loaded parallel run
 });
