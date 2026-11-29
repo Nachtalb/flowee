@@ -82,7 +82,7 @@ describe("the terminal client", () => {
     expect(s).toContain("Card #2");
     expect(f.desk.issues.get(1)?.comments.at(-1)?.body).toBe("Ann: Green.");
     for (const [w, h] of [[80, 24], [140, 40], [60, 20]]) expect(c.screen(w, h).overflow, `${w}x${h}`).toBe(0);
-  });
+  }, 30_000); // drives the whole app and renders three screen sizes: past 5 s in a loaded parallel run
 
   it("a file from the picker answers the card with the draft as its caption", async () => {
     await escalate(1, CARD_TEST);

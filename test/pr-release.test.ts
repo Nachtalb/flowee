@@ -58,7 +58,7 @@ describe("the pr-release statechart", () => {
         const f = Object.fromEntries(names.filter((_, i) => mask & (1 << i)).map((k) => [k, k === "pullRequests" ? { merger } : (ALL as Record<string, unknown>)[k]]));
         expect(() => load(f as FeaturesDoc), JSON.stringify(f)).not.toThrow();
       }
-  });
+  }, 30_000); // loads every switch and merger combination: past 5 s in a loaded parallel run
 
   it("with every switch off is the trunk flow's states and commands", () => {
     const f = load({});

@@ -150,7 +150,7 @@ describe("cards and notes (12-18, 20, 47)", () => {
     tg.calls = [];
     await inFlow((f) => f.cron());
     expect(html(rich()[0])).toContain("<p>🧪 <b>Test</b>");
-  });
+  }, 30_000); // ~0.2 s alone, past 5 s in a loaded parallel run
 });
 
 describe("the bar (21-28)", () => {

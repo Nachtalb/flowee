@@ -127,7 +127,7 @@ describe("served material", () => {
       for (const re of SECRET_PATTERNS) expect(re.test(t), `${p} matches ${re}`).toBe(false);
       for (const v of banned) expect(t.includes(v), `${p} contains '${v}'`).toBe(false);
     }
-  });
+  }, 30_000); // reads and scans every served file: past 5 s in a loaded parallel run
 
   it("the build's deployment check takes a document's ids, URLs, bot names and repositories, and the secret patterns hit tokens", () => {
     const doc = {

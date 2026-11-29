@@ -497,7 +497,7 @@ describe("the setup wizard: one living message", () => {
     // any member in the topic answers, signed with the name Telegram gives
     await post("/telegram/w/widget", r(reply(300, 9)), hook.secret_token);
     expect(lib.last(1)).toBe("U: Green.");
-  });
+  }, 30_000); // walks the whole setup wizard: ~1 s alone, past 5 s in a loaded parallel run
 
   it("branching, versioning and more options: one choice, then toggles in the same message; their token permissions in the form's link", async () => {
     await dm(100, "/setup");

@@ -60,7 +60,7 @@ describe("branching x versioning x the other options", () => {
       expect(Object.keys(flow.options.commands).includes("merge"), why).toBe(!!f.dependencyTickets || (f.pullRequests as { merger?: string } | undefined)?.merger === "developer");
       expect(Object.keys(flow.options.commands).includes("checked"), why).toBe(!!f.untrustedReports);
     }
-  });
+  }, 30_000); // loads and walks all 96 switch combinations: past 5 s in a loaded parallel run
 
   it("each combination is a valid workspace document under either name", () => {
     const base = JSON.parse(JSON.stringify(workspaces.workspaces[1]));

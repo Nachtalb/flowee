@@ -74,7 +74,7 @@ describe("auth", () => {
         else expect(r, `${who} ${cmd}`).toMatchObject({ status: 403, body: { ok: false, error: "wrong_role" } });
       }
     expect(gh.writes).toEqual([]);
-  });
+  }, 30_000); // every role against every command: ~0.7 s alone, past 5 s in a loaded parallel run
 
   it("names the allowed roles in one sentence", async () => {
     expect((await call("dev1", "escalate", { n: 1, comment: CARD_Q })).body.message).toBe("Only the board may use escalate.");
