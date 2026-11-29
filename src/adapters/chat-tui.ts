@@ -77,7 +77,7 @@ export class Terminal implements Chat {
         id: n,
         at: this.now(),
         view,
-        ...(o.forceReply ? { reply: o.forceReply } : {}),
+        ...(o.forceReply || o.placeholder ? { reply: o.forceReply ?? o.placeholder } : {}),
         ...(o.replyTo ? { replyTo: o.replyTo } : {}),
         ...(o.quiet ? { quiet: true } : {}),
       },

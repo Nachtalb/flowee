@@ -505,22 +505,19 @@ describe("new ticket (7, 43-46)", () => {
     const [prompt] = rich();
     expect(rich()).toHaveLength(1);
     expect(html(prompt)).toBe("<p>➕ New ticket: send text and files, then press 📨 File ticket</p>");
-    expect(prompt.reply_markup).toEqual({ force_reply: true, input_field_placeholder: "What should be built or fixed…" });
-    const words = msg("Dark mode is too dark\nThe text is unreadable.");
-    await hook(words);
-    const firstWords = words.message.message_id;
+    // no forced reply: Telegram edits only messages without one, and a plain message reaches the draft
+    expect(prompt.reply_markup).toBeUndefined();
+    await hook(msg("Dark mode is too dark\nThe text is unreadable."));
     expect(reactions()).toEqual(["✍"]);
     expect(html(rich().at(-1) as never)).toBe(newBar());
     tg.calls = [];
     await hook(press("F"));
-    // Telegram edits no forced-reply message: the prompt goes, one note answers his first words
-    expect(tg.of("editMessageText").some((e) => e.message_id === prompt.id)).toBe(false);
-    expect(tg.of("deleteMessage").map((d) => d.message_id)).toContain(prompt.id);
-    const notes = rich().filter((m) => html(m).includes("Filing"));
-    expect(notes).toHaveLength(1);
-    const st = notes[0] as Record<string, any>;
-    expect(st.reply_parameters).toMatchObject({ message_id: firstWords });
+    // the prompt itself turns into the filing note: no deletion, no second message
+    const st = { id: prompt.id as number };
+    expect(tg.of("deleteMessage").map((d) => d.message_id)).not.toContain(st.id);
+    expect(rich().some((m) => html(m).includes("Filing"))).toBe(false);
     expect(tg.of("editMessageText").filter((e) => e.message_id === st.id).map(html)).toEqual([
+      "<p>⏳ Filing your ticket…</p>",
       '<p>🆕 <a href="https://github.com/acme/shop/issues/1">#1</a> filed for the Board</p>',
     ]);
     const i = gh.issues.get(1)!;
@@ -544,17 +541,15 @@ describe("new ticket (7, 43-46)", () => {
     expect(html(rich().at(-1) as never)).toBe(nav(undefined, 0));
   });
 
-  it("a prompt already gone still files; the note answers the first of several parts", async () => {
+  it("a prompt that cannot be edited gives way to a separate filing note", async () => {
     await hook(press("t"));
-    const first = msg("Export is slow");
-    await hook(first);
-    await hook(msg("Also for CSV."));
-    tg.refuse.deleteMessage = "Bad Request: message to delete not found";
+    const prompt = rich()[0].id as number;
+    await hook(msg("Export is slow"));
+    tg.refuse.editMessageText = "Bad Request: message to edit not found";
     tg.calls = [];
     await hook(press("F"));
-    const note = rich().find((m) => html(m) === "<p>⏳ Filing your ticket…</p>") as Record<string, any>;
-    expect(note.reply_parameters).toMatchObject({ message_id: first.message.message_id });
-    expect(html(tg.of("editMessageText").find((e) => e.message_id === note.id) as never)).toContain("filed for the Board");
+    expect(tg.of("deleteMessage").map((d) => d.message_id)).toContain(prompt);
+    expect(rich().map(html)).toContain("<p>⏳ Filing your ticket…</p>");
     expect(gh.issues.get(1)?.title).toBe("Export is slow");
   });
 
@@ -567,7 +562,7 @@ describe("new ticket (7, 43-46)", () => {
       await hook(ask);
       deleted.push(...tg.of("deleteMessage").map((d) => d.message_id));
       expect(rich()).toHaveLength(1);
-      expect(rich()[0].reply_markup).toEqual({ force_reply: true, input_field_placeholder: "What should be built or fixed…" });
+      expect(rich()[0].reply_markup).toBeUndefined();
       expect(rich()[0].reply_parameters).toBeUndefined();
     }
     expect(deleted).toContain(bar);
@@ -580,6 +575,8 @@ describe("new ticket (7, 43-46)", () => {
     expect(draftBar.reply_parameters).toBeUndefined();
     await hook(msg("Also on mobile.", draftBar.id));
     expect(reactions()).toEqual(["✍", "✍"]);
+    // a reply to another ticket's card stays with that ticket
+    await hook(msg("Blue.", card));
     expect(gh.issues.get(1)?.comments.some((c) => c.body.startsWith("Ann:"))).toBe(false);
     await hook(press("F"));
     expect(gh.last(2)).toBe("Ann: Export is slow\n\nAlso on mobile.");

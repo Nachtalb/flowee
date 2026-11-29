@@ -36,6 +36,8 @@ export type View = Block[];
 export interface ViewOptions {
   /** Ask for a reply (Telegram ForceReply) with this placeholder. */
   forceReply?: string;
+  /** Takes typing with this placeholder where the chat can without forcing a reply (the terminal); Telegram ignores it. */
+  placeholder?: string;
   /** Sent as a reply to this message; sent anyway when it is gone. */
   replyTo?: number;
   /** The one reply-keyboard request a chat offers nowhere else (docs/chat-style.md, "Exceptions"). */

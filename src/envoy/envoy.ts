@@ -48,7 +48,6 @@ const KV = {
   query: "search_query",
   new: "new_msg",
   newDraft: "new_draft",
-  newFrom: "new_from",
   digest: "digest_day",
   seeded: "seeded",
   ui: "ui",
@@ -647,7 +646,6 @@ export class Envoy implements Inbox {
         return this.fileTicket();
       case "X":
         this.del(KV.newDraft);
-        this.del(KV.newFrom);
         await this.deleteTracked(KV.new);
         await this.postNav(this.navView());
         return "New ticket dropped";
@@ -785,7 +783,6 @@ export class Envoy implements Inbox {
     if (key === undefined) {
       const d = this.get(KV.newDraft);
       this.set(KV.newDraft, d ? `${d}\n\n${text}` : text);
-      if (!d) this.set(KV.newFrom, first.id);
       await this.react(first.id, "✍");
       await this.postNav(newBar());
       return;
@@ -813,10 +810,10 @@ export class Envoy implements Inbox {
 
   private async askNew(): Promise<Toast> {
     await this.deleteTracked(KV.new);
-    // one message: Telegram drops a forced reply once a later message arrives; the bar comes with the first part
+    // one message, the bar comes with the first part; no forced reply, so the prompt can become the filing note
     await this.deleteTracked(KV.nav);
     if (this.get(KV.newDraft) === undefined) this.set(KV.newDraft, "");
-    this.set(KV.new, await this.forceReply("<p>➕ New ticket: send text and files, then press 📨 File ticket</p>", "What should be built or fixed…"));
+    this.set(KV.new, await this.say("➕ New ticket: send text and files, then press 📨 File ticket", { placeholder: "What should be built or fixed…" }));
     return undefined;
   }
 
@@ -824,11 +821,18 @@ export class Envoy implements Inbox {
     const text = this.get(KV.newDraft);
     if (!text?.trim()) return "Nothing written yet";
     this.del(KV.newDraft);
-    const from = num(this.get(KV.newFrom));
-    this.del(KV.newFrom);
-    // Telegram edits no message with a forced reply, so the prompt gives way to a note under his first words
-    await this.deleteTracked(KV.new);
-    const at = await this.say("⏳ Filing your ticket…", from !== undefined ? { replyTo: from } : {});
+    // the prompt itself becomes the filing note, so it shows which ticket these words made
+    const filing = "⏳ Filing your ticket…";
+    const prompt = num(this.get(KV.new));
+    this.del(KV.new);
+    let status = prompt;
+    if (prompt !== undefined)
+      await this.chat.editView(this.at, prompt, paragraphs(filing)).catch(async (e) => {
+        console.warn("prompt not editable", e);
+        await this.chat.remove(this.at, prompt).catch(() => {});
+        status = undefined;
+      });
+    const at = status ?? (await this.say(filing));
     await this.postNav(this.navView());
     this.deferred.push(async () => {
       const quoted = text
@@ -851,7 +855,6 @@ export class Envoy implements Inbox {
         console.error("ticket not filed", e);
         // nothing is lost: New ticket shows it again, ready to file
         this.set(KV.newDraft, text);
-        if (from !== undefined) this.set(KV.newFrom, from);
         note = esc(`⚠️ Ticket not filed: ${e instanceof Error ? e.message.replace(/\.$/, "") : e}. Your text is kept: ➕ New ticket, then 📨 File ticket.`);
       }
       await this.chat.editView(this.at, at, paragraphs(note)).catch((e) => console.warn("filing status", e));
