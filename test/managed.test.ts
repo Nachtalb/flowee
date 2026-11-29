@@ -1864,6 +1864,24 @@ describe("several workspaces in one private chat, each in its own thread", () =>
       expect(screen()).not.toContain("m:ws:");
       expect(gh2.last(1)).toBe("Owner: Green.");
     }
+    // a ✏️ Change step opened in the thread takes its answer there: a typed link, a pasted token (deleted)
+    const press = (data: string) =>
+      post("/telegram", { update_id: ++uid, callback_query: { id: `q${uid}`, from: { id: 100 }, data, message: { message_id: living(100)?.id, chat: { id: 100 }, message_thread_id: topic.widget } } });
+    await dm(100, "/workspaces", { message_thread_id: topic.widget });
+    await press("m:edit:widget:credential");
+    await dm(100, TOKEN, { message_thread_id: topic.widget });
+    expect(tg.of("deleteMessage").at(-1)).toEqual({ chat_id: "100", message_id: uid });
+    expect(screen()).toContain("<p>✅ Saved.</p>");
+    await press("m:edit:widget:repos");
+    await dm(100, "https://github.com/acme/widget2", { message_thread_id: topic.widget });
+    expect(tg.of("deleteMessage").at(-1)).toEqual({ chat_id: "100", message_id: uid });
+    expect(screen()).toContain("<p>✅ Saved.</p>");
+    expect((await admin("GET", "/admin/workspaces/widget")).body.workspace.tracker.repos.map((r: string | { repo: string }) => (typeof r === "string" ? r : r.repo))).toEqual(["acme/widget2"]);
+    // no step open: a plain message in the thread is the workspace's again
+    tg.calls = [];
+    await dm(100, "just chatting", { message_thread_id: topic.widget });
+    expect(tg.of("deleteMessage")).toEqual([]);
+    expect(tg.sent("sendRichMessage").at(-1)).toMatchObject({ message_thread_id: topic.widget, rich_message: { html: "<p>Reply to a card to answer it.</p>" } });
     // binding it again keeps its thread
     expect((await bind("app", "acme/app", "App")).status).toBe(200);
     expect(tg.of("createForumTopic")).toEqual([]);

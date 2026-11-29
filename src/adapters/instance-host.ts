@@ -644,20 +644,21 @@ export class InstanceHost implements InstanceApi {
       await manager.list(e.from, e.at, true);
       return {};
     }
-    // a workspace's thread is that workspace's alone
-    if (bound && e.at.topic !== undefined && bound.chat?.topicId === e.at.topic) return this.to(bound.id);
+    // a workspace's thread is that workspace's alone, but for the answer to a setup step opened in it
+    const thread = !!bound && e.at.topic !== undefined && bound.chat?.topicId === e.at.topic;
+    if (bound && thread && host.load(e.from)?.at.topic !== e.at.topic) return this.to(bound.id);
     const c = e.content;
     // a file while an option asks for its values is those values (a .json or a text file)
     if (typeof c === "object" && "files" in c && /\.(json|txt)$/i.test(c.files[0]?.name ?? "") && host.load(e.from)) {
       const text = new TextDecoder().decode(await tg.download(c.files[0]));
       if (await wizard.input(e.from, e.at, { kind: "file", name: c.files[0].name, text, message: e.id })) return {};
-      if (c.files[0].name.endsWith(".json")) {
+      if (!thread && c.files[0].name.endsWith(".json")) {
         host.expectImport(e.from, false);
         await manager.importText(e.from, e.at, text);
         return {};
       }
     }
-    if (typeof c === "object" && "files" in c && c.files[0]?.name.endsWith(".json")) {
+    if (!thread && typeof c === "object" && "files" in c && c.files[0]?.name.endsWith(".json")) {
       host.expectImport(e.from, false);
       const text = new TextDecoder().decode(await tg.download(c.files[0]));
       await manager.importText(e.from, e.at, text);
@@ -667,7 +668,7 @@ export class InstanceHost implements InstanceApi {
     if (typeof e.text === "string" && !e.replyTo && (await wizard.input(e.from, e.at, { kind: "text", text: e.text, message: e.id }))) return {};
     // pasted JSON counts only as the answer to 📥 Import; a file always does
     const asked = Number(this.kv(`import:${e.from}`) ?? 0) > Date.now() - 24 * 3600e3;
-    if (typeof e.text === "string" && asked) {
+    if (!thread && typeof e.text === "string" && asked) {
       await tg.remove(e.at, e.id).catch(() => {});
       await manager.importText(e.from, e.at, e.text);
       return {};
