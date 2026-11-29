@@ -269,7 +269,8 @@ export class FakeGitLab {
     if (r === "repository/commits") {
       const head = this.resolve(q.get("ref_name") ?? "main");
       const shas = head ? this.ancestors(head) : [];
-      const msg = (s: string) => this.main.find((c) => c.sha === s)?.message ?? `commit ${s}`;
+      const byId = new Map(this.main.map((c) => [c.sha, c.message]));
+      const msg = (s: string) => byId.get(s) ?? `commit ${s}`;
       return list(shas.map((s) => ({ id: s, short_id: s.slice(0, 8), title: msg(s).split("\n")[0], message: msg(s) })));
     }
     if ((m = /^repository\/commits\/([^/]+)\/diff$/.exec(r))) return list(this.changes.get(m[1]) ?? []);
