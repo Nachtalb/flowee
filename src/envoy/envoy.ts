@@ -821,8 +821,19 @@ export class Envoy implements Inbox {
     const text = this.get(KV.newDraft);
     if (!text?.trim()) return "Nothing written yet";
     this.del(KV.newDraft);
-    await this.deleteTracked(KV.new);
-    const status = await this.say("⏳ Filing your ticket…");
+    // the prompt itself becomes the filing note, so it shows which ticket these words made
+    const filing = "⏳ Filing your ticket…";
+    const prompt = num(this.get(KV.new));
+    this.del(KV.new);
+    let status = prompt;
+    if (prompt !== undefined)
+      await this.chat.editView(this.at, prompt, paragraphs(filing)).catch(async (e) => {
+        console.warn("prompt not editable", e);
+        await this.chat.remove(this.at, prompt).catch(() => {});
+        status = undefined;
+      });
+    status ??= await this.say(filing);
+    const at = status;
     await this.postNav(this.navView());
     this.deferred.push(async () => {
       const quoted = text
@@ -832,22 +843,22 @@ export class Envoy implements Inbox {
       const t = this.f.s.texts;
       let note: string;
       try {
-        const { n } = await this.f.fileIssue(ticketTitle(text, t.untitled), `${t.filedBody}\n\n${quoted}`);
+        const { n, url } = await this.f.fileIssue(ticketTitle(text, t.untitled), `${t.filedBody}\n\n${quoted}`);
         try {
           await this.f.answer(n, text, "chat");
         } catch (e) {
           throw new Error(`${this.f.label(n)} filed, but your words were not logged: ${e instanceof Error ? e.message.replace(/\.$/, "") : e}`);
         }
         // a reply to the note adds to the ticket
-        this.map(status, n, "filed");
-        note = `🆕 ${this.f.label(n)} filed for the Board`;
+        this.map(at, n, "filed");
+        note = `🆕 <a href="${esc(url)}">${esc(this.f.label(n))}</a> filed for the Board`;
       } catch (e) {
         console.error("ticket not filed", e);
         // nothing is lost: New ticket shows it again, ready to file
         this.set(KV.newDraft, text);
-        note = `⚠️ Ticket not filed: ${e instanceof Error ? e.message.replace(/\.$/, "") : e}. Your text is kept: ➕ New ticket, then 📨 File ticket.`;
+        note = esc(`⚠️ Ticket not filed: ${e instanceof Error ? e.message.replace(/\.$/, "") : e}. Your text is kept: ➕ New ticket, then 📨 File ticket.`);
       }
-      await this.chat.editView(this.at, status, paragraphs(esc(note))).catch((e) => console.warn("filing status", e));
+      await this.chat.editView(this.at, at, paragraphs(note)).catch((e) => console.warn("filing status", e));
     });
     return undefined;
   }

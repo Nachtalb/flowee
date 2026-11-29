@@ -86,7 +86,7 @@ Names used below:
 | # | Behaviour |
 |---|---|
 | 43 | ➕ New ticket: the bar is deleted and one message is sent, the prompt `<p>➕ New ticket: send text and files, then press 📨 File ticket</p>` (forced reply `What should be built or fixed…`, a reply to nothing); every message that answers no card is added (`✍`), and after each the bar `✖ Cancel` `📨 File ticket`, a reply to nothing and tied to no ticket, so a reply to it is added too; opening a card before writing anything ends it. |
-| 44 | 📨 File ticket: `Nothing written yet`; status `⏳ Filing your ticket…` turns into `🆕 #n filed for the Board` or `⚠️ Ticket not filed: {e}. Your text is kept: ➕ New ticket, then 📨 File ticket.`; title = first line, cut at a word after 80 chars + `…` (`texts.untitled` when empty); body `texts.filedBody` + the owner's words quoted; the words are recorded as the owner's answer. |
+| 44 | 📨 File ticket: `Nothing written yet`; the prompt itself turns into the status `⏳ Filing your ticket…` and then `🆕 #n filed for the Board` (`#n` links to the ticket) or `⚠️ Ticket not filed: {e}. Your text is kept: ➕ New ticket, then 📨 File ticket.`, so it shows which ticket the words made (a prompt that cannot be edited is deleted and the status sent as a new message); title = first line, cut at a word after 80 chars + `…` (`texts.untitled` when empty); body `texts.filedBody` + the owner's words quoted; the words are recorded as the owner's answer. |
 | 45 | A reply to the filed note adds to that ticket (`👀`, then `👍`/`👎`). |
 | 46 | ✖ Cancel: `New ticket dropped`. |
 

@@ -511,9 +511,14 @@ describe("new ticket (7, 43-46)", () => {
     expect(html(rich().at(-1) as never)).toBe(newBar());
     tg.calls = [];
     await hook(press("F"));
-    const st = rich().find((m) => html(m) === "<p>⏳ Filing your ticket…</p>") as Record<string, any>;
-    expect(st).toBeDefined();
-    expect(tg.of("editMessageText").find((e) => e.message_id === st.id)).toEqual({ chat_id: "100000001", message_id: st.id, rich_message: { html: "<p>🆕 #1 filed for the Board</p>" } });
+    // the prompt itself turns into the filing note: no deletion, no second message
+    const st = { id: prompt.id as number };
+    expect(tg.of("deleteMessage").map((d) => d.message_id)).not.toContain(st.id);
+    expect(rich().some((m) => html(m).includes("Filing"))).toBe(false);
+    expect(tg.of("editMessageText").filter((e) => e.message_id === st.id).map(html)).toEqual([
+      "<p>⏳ Filing your ticket…</p>",
+      '<p>🆕 <a href="https://github.com/acme/shop/issues/1">#1</a> filed for the Board</p>',
+    ]);
     const i = gh.issues.get(1)!;
     expect(i.title).toBe("Dark mode is too dark");
     expect(i.body).toBe(
@@ -533,6 +538,18 @@ describe("new ticket (7, 43-46)", () => {
     await hook(press("X"));
     expect(toasts().at(-1)).toBe("New ticket dropped");
     expect(html(rich().at(-1) as never)).toBe(nav(undefined, 0));
+  });
+
+  it("a prompt that cannot be edited gives way to a separate filing note", async () => {
+    await hook(press("t"));
+    const prompt = rich()[0].id as number;
+    await hook(msg("Export is slow"));
+    tg.refuse.editMessageText = "Bad Request: message to edit not found";
+    tg.calls = [];
+    await hook(press("F"));
+    expect(tg.of("deleteMessage").map((d) => d.message_id)).toContain(prompt);
+    expect(rich().map(html)).toContain("<p>⏳ Filing your ticket…</p>");
+    expect(gh.issues.get(1)?.title).toBe("Export is slow");
   });
 
   it("with a card on screen ➕ and /new send one prompt, tied to nothing; a reply to the draft bar adds to the draft", async () => {
