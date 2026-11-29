@@ -36,7 +36,10 @@ The instance document is `{"flowee": 1, "workspaces": [<workspace>, …], "insta
 | `instance.tokenDays` | integer 1 to 365, or `"none"` | `365` | The token lifetime the wizard asks for when a workspace's `tracker.tokenDays` names none. |
 
 Workspace ids must be unique, no two workspaces may bind the same chat and topic, and a repository belongs to one
-workspace only. In standalone mode every workspace with a chat must name the
+workspace only. In managed mode a workspace bound to a private chat with the instance bot without `chat.topicId`
+gets a thread of its own there and its id as `chat.topicId` (docs/telegram.md, "Groups and topics"), so several
+workspaces share one private chat; the rule holds for groups, group topics and topics given in the document.
+In standalone mode every workspace with a chat must name the
 same `chat.token` and `chat.webhookSecret` (one bot).
 
 ## Secrets
@@ -234,7 +237,8 @@ docs/adapters.md lists the token permission each one needs; docs/flow-features.m
   feature 'samples'.`); `releases.source: "tag"` without `releases.tag`; `releases.testedTag` equal to `releases.tag`;
   `uiReview` without any of `paths`, `addedFiles`, `addedLines`, or with an `addedLines` entry that is no regular
   expression; `untrustedReports.role` that is no role of the flow; an instance of a role whose feature is off.
-- In an instance document: a workspace id twice; two workspaces bound to the same chat and topic; one repository
+- In an instance document: a workspace id twice; two workspaces bound to the same chat and topic (managed mode
+  gives each workspace on a private chat with the instance bot its own thread first, so those do not clash); one repository
   in two workspaces (their claims and tickets would clash); (standalone) two different bots.
 
 ### Example

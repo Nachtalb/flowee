@@ -242,6 +242,14 @@ describe("bun run validate", () => {
     expect(problems({ ...shop, roles: [] })).toEqual(["$.roles: must have at least 1 item(s)."]);
     expect(problems({ flowee: 1, workspaces: [shop, shop] })).toEqual(["$.workspaces[1].id: 'shop' is used twice.", "$.workspaces[1].chat: another workspace is bound to the same chat and topic."]);
   });
+
+  it("several workspaces on one private chat: each in its own thread is accepted, two on the whole chat are not", () => {
+    const { topicId: _, ...chat } = shop.chat as NonNullable<WorkspaceDoc["chat"]>;
+    const dm = (id: string, repo: string, topicId?: number) => ({ ...shop, id, tracker: { ...shop.tracker, repos: [repo] }, chat: { ...chat, chatId: "100", ...(topicId ? { topicId } : {}) } });
+    expect(problems({ flowee: 1, workspaces: [dm("a", "acme/a", 11), dm("b", "acme/b", 12), dm("c", "acme/c", 13)] })).toEqual([]);
+    expect(problems({ flowee: 1, workspaces: [dm("a", "acme/a"), dm("b", "acme/b")] })).toEqual(["$.workspaces[1].chat: another workspace is bound to the same chat and topic."]);
+    expect(problems({ flowee: 1, workspaces: [dm("a", "acme/a", 11), dm("b", "acme/b", 11)] })).toEqual(["$.workspaces[1].chat: another workspace is bound to the same chat and topic."]);
+  });
 });
 
 describe("bun run deploy", () => {

@@ -86,6 +86,16 @@ every `/setup` where it changed. Updates are routed by the path (which bot) and 
 
 - A workspace is bound to a private chat, a group, or one topic of a forum group (`chat.chatId` + `chat.topicId`).
   Everything it sends carries the topic (`message_thread_id`); only updates from that chat and topic count.
+- **A private chat with the instance bot holds one thread per workspace** (managed mode, a workspace on the
+  instance bot, no `chat.topicId` given). Binding it (wizard, import, `PUT /admin/workspaces/<id>`) makes the bot
+  open a thread named after the workspace (`name`, else its id) with `createForumTopic` and write its id into the
+  stored document as `chat.topicId`; the instance remembers the threads it opened. So a second and third workspace
+  bound to the same private chat each get their own thread instead of being refused. Cards, the bar and the digest
+  go to the thread; a message or reply there reaches that workspace only. A plain message in the chat's general
+  area (no thread) that is no `/setup`, `/workspaces`, `/start …` or answer to an open setup step is answered with
+  one message naming the workspaces' threads. When Telegram refuses the thread (topics off), the workspace keeps
+  the whole private chat as before, and the setup says so in one sentence. A workspace bound to the whole private
+  chat before stays there. Standalone mode and a workspace's own bot keep one workspace per private chat.
 - **A group or topic is a team.** Every member there works the inbox: presses the buttons, answers by replying to a
   card, sends files. Telegram delivers an update from that chat and topic, and that makes its sender a member;
   `chat.members` (user ids) narrows it to those people, the owners (`owners[].chat`) always count. Anyone else, and

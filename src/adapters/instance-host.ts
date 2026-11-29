@@ -91,6 +91,7 @@ export class InstanceHost implements InstanceApi {
     const mark = hex(await sha256(JSON.stringify(doc.workspaces)));
     if (this.kv("seeded") !== mark) {
       for (const w of doc.workspaces) {
+        await this.thread(w);
         this.registry.import(w, this.registry.owner(w.id) || this.cfg.owner);
         await this.push(w.id);
       }
@@ -112,6 +113,26 @@ export class InstanceHost implements InstanceApi {
     const names = secretNames(doc);
     const sealed = Object.fromEntries(this.store.rows<{ name: string; sealed: string }>("SELECT name, sealed FROM vault").filter((r) => names.includes(r.name)).map((r) => [r.name, r.sealed]));
     await this.stub(id).configure(doc, sealed, this.cfg.publicUrl);
+  }
+
+  /**
+   * A workspace bound to a private chat with this bot and no topic gets a thread of its own there, named after it,
+   * written into the document as `chat.topicId` (docs/telegram.md); one sentence when Telegram refused the thread.
+   * One bound to the whole chat already stays there.
+   */
+  private async thread(doc: WorkspaceDoc): Promise<string | undefined> {
+    const c = doc.chat;
+    if (!c || c.managed || c.topicId !== undefined || !/^\d+$/.test(c.chatId)) return;
+    const made = JSON.parse(this.kv(`thread:${doc.id}`) ?? "null") as { chat: string; topic: number } | null;
+    if (made?.chat === c.chatId) return void (c.topicId = made.topic);
+    const before = this.registry.get(doc.id)?.chat;
+    if (before && !before.managed && before.chatId === c.chatId && before.topicId === undefined) return;
+    try {
+      c.topicId = await this.main().createThread({ chat: c.chatId }, doc.name ?? doc.id);
+    } catch {
+      return "Telegram did not open a thread for this workspace, so its tickets use the whole private chat.";
+    }
+    this.setKv(`thread:${doc.id}`, JSON.stringify({ chat: c.chatId, topic: c.topicId }));
   }
 
   private main() {
@@ -295,6 +316,7 @@ export class InstanceHost implements InstanceApi {
         if (cfg.transport === "polling" && doc.chat) doc.chat.transport = "polling";
         const before = d.replaces ? reg.get(d.replaces) : undefined;
         const errs = validate(doc);
+        const alone = errs.length ? undefined : await self.thread(doc);
         if (errs.length) throw new Error(errs.join(" "));
         // a claimed workspace is created once, and only while its link is valid
         if (d.pending && !self.store.rows("SELECT 1 FROM pending WHERE code = ? AND ts > ?", d.pending, Date.now() - TTL).length) throw new Error("This link is no longer valid; ask for a new one.");
@@ -325,8 +347,8 @@ export class InstanceHost implements InstanceApi {
         const warning = await self.stub(doc.id)
           .fetch(new Request("https://flowee/setup", { method: "POST", headers: { [WORKSPACE_HEADER]: doc.id } }))
           .then(
-            () => undefined,
-            (e: unknown) => `The bot's profile was not set (${e instanceof Error ? e.message : e}); the next deploy tries again.`,
+            () => alone,
+            (e: unknown) => [alone, `The bot's profile was not set (${e instanceof Error ? e.message : e}); the next deploy tries again.`].filter(Boolean).join(" "),
           );
         return { id: doc.id, key: pkey, secrets, doc, warning };
       },
@@ -541,7 +563,7 @@ export class InstanceHost implements InstanceApi {
     const manages = this.tools(tg).host.owned(user).length > 0;
     // a workspace bound to this private chat on the instance's bot has its inbox there: its commands come first, and
     // the workspace keeps the menu's counts current afterwards (its own list ends with these too)
-    const inbox = this.registry.list().some((d) => d.chat && !d.chat.managed && d.chat.chatId === user && !d.chat.topicId);
+    const inbox = this.registry.list().some((d) => d.chat && !d.chat.managed && d.chat.chatId === user);
     const want = inbox ? "inbox" : manages ? "manager" : "none";
     if ((this.kv(`menu:${user}`) ?? "none") === want) return;
     const own = [...PRIVATE_COMMANDS, ...MANAGER_COMMANDS];
@@ -610,6 +632,8 @@ export class InstanceHost implements InstanceApi {
       await manager.list(e.from, e.at, true);
       return {};
     }
+    // a workspace's thread is that workspace's alone
+    if (bound && e.at.topic !== undefined && bound.chat?.topicId === e.at.topic) return this.to(bound.id);
     const c = e.content;
     // a file while an option asks for its values is those values (a .json or a text file)
     if (typeof c === "object" && "files" in c && /\.(json|txt)$/i.test(c.files[0]?.name ?? "") && host.load(e.from)) {
@@ -637,6 +661,11 @@ export class InstanceHost implements InstanceApi {
       return {};
     }
     if (bound) return this.to(bound.id);
+    const threads = this.registry.list().filter((d) => d.chat && !d.chat.managed && d.chat.chatId === e.at.chat && d.chat.topicId !== undefined);
+    if (!cmd && e.at.topic === undefined && threads.length) {
+      await manager.threads(e.at, threads.map((d) => d.name ?? d.id));
+      return {};
+    }
     await manager.welcome(e.from, e.at);
     return {};
   }
@@ -775,6 +804,7 @@ export class InstanceHost implements InstanceApi {
       if (errs.length) return { status: 400, body: { ok: false, error: "bad_config", message: errs.join(" "), problems: errs } };
       if ((body as WorkspaceDoc).id !== id) return bad(400, "bad_config", `$.id: must be '${id}', the id in the path.`);
       const created = !reg.get(id);
+      const alone = await this.thread(body as WorkspaceDoc);
       try {
         reg.import(body, this.cfg.owner);
       } catch (e) {
@@ -784,7 +814,7 @@ export class InstanceHost implements InstanceApi {
       reg.reindex();
       await this.push(id);
       const w = reg.get(id) as WorkspaceDoc;
-      return ok({ id, created, missing: missing(w) });
+      return ok({ id, created, missing: missing(w), ...(alone ? { warning: alone } : {}) });
     }
     if (method === "PUT" && id && secrets) {
       const w = reg.get(id);

@@ -103,6 +103,14 @@ export class Manager {
     );
   }
 
+  /** A plain message in the general area of a private chat whose workspaces each have their own thread. */
+  threads(at: ChatRef, names: string[]) {
+    return this.chat.view(at, [
+      heading("💬", "Each workspace has its own thread"),
+      text(`Write in the thread of the workspace you mean: ${names.map((n) => `<b>${esc(n)}</b>`).join(", ")}. Here, /setup and /workspaces work as always.`),
+    ]);
+  }
+
   /** Asks for a configuration: the next file or pasted message is imported. */
   importPrompt(user: string, at: ChatRef, bottom = false) {
     this.host.expectImport(user, true);

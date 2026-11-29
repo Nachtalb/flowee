@@ -363,7 +363,10 @@ describe("the setup wizard: one living message", () => {
     expect((await api(s.board, "/v1/escalate", { n: 1, comment: CARD })).body).toEqual({ ok: true, state: "human review", telegram: "sent" });
     const card = tg.sent("sendRichMessage").at(-1);
     expect(card?.chat_id).toBe("100");
-    await dm(100, "Blue.", { reply_to_message: { message_id: card?.id, from: { id: 999 } } });
+    // the workspace has its own thread of the private chat, named after it
+    expect(tg.of("createForumTopic")).toEqual([{ chat_id: "100", name: "app" }]);
+    expect(card?.message_thread_id).toBe(doc.workspace.chat.topicId);
+    await dm(100, "Blue.", { message_thread_id: card?.message_thread_id, reply_to_message: { message_id: card?.id, from: { id: 999 } } });
     expect(app.last(1)).toBe("Owner: Blue.");
   });
 
@@ -1754,6 +1757,92 @@ describe("threads in a chat (Telegram forum topics)", () => {
     tg.refuse.deleteForumTopic = "Bad Request: not enough rights to delete the topic";
     await bot().deleteThread({ chat: "100" }, 8);
     expect(tg.of("closeForumTopic")).toEqual([{ chat_id: "100", message_thread_id: 8 }]);
+  });
+});
+
+describe("several workspaces in one private chat, each in its own thread", () => {
+  const ws = (id: string, repo: string, name?: string) => ({
+    flowee: 1,
+    id,
+    ...(name ? { name } : {}),
+    flow: { preset: "trunk" },
+    tracker: { type: "github", repos: [repo], token: `${id.toUpperCase()}_GH` },
+    roles: [
+      { instance: "board", role: "board", secret: `${id.toUpperCase()}_BOARD` },
+      { instance: "owner", role: "owner", secret: `${id.toUpperCase()}_OWNER` },
+    ],
+    owners: [{ name: "Ann", chat: "100" }],
+    chat: { type: "telegram", token: "TELEGRAM_BOT_TOKEN", webhookSecret: "TG_WEBHOOK_SECRET", chatId: "100" },
+  });
+  const bind = async (id: string, repo: string, name?: string) => {
+    const r = await admin("PUT", `/admin/workspaces/${id}`, ws(id, repo, name));
+    await admin("PUT", `/admin/workspaces/${id}/secrets`, { [`${id.toUpperCase()}_GH`]: `gh-${id}`, [`${id.toUpperCase()}_BOARD`]: `${id}-board` });
+    return r;
+  };
+
+  it("three workspaces bound to the same private chat: a thread each, named after it; cards, replies and the general area kept apart", async () => {
+    for (const [id, repo, name] of [["app", "acme/app", "App"], ["widget", "acme/widget"], ["lib", "acme/lib"]] as const) expect((await bind(id, repo, name)).status).toBe(200);
+    expect(tg.of("createForumTopic")).toEqual([
+      { chat_id: "100", name: "App" },
+      { chat_id: "100", name: "widget" },
+      { chat_id: "100", name: "lib" },
+    ]);
+    const topic: Record<string, number> = {};
+    for (const id of ["app", "widget", "lib"]) topic[id] = (await admin("GET", `/admin/workspaces/${id}`)).body.workspace.chat.topicId;
+    expect(new Set(Object.values(topic)).size).toBe(3);
+    // a card of each arrives in its own thread
+    const cards: Record<string, { id: number; message_thread_id: number }> = {};
+    for (const [id, gh] of [["app", app], ["widget", gh2], ["lib", lib]] as const) {
+      gh.add({ number: 1, state_label: "board review" });
+      expect((await api(`${id}-board`, "/v1/escalate", { n: 1, comment: CARD })).body).toMatchObject({ ok: true, telegram: "sent" });
+      cards[id] = tg.sent("sendRichMessage").at(-1) as { id: number; message_thread_id: number };
+      expect(cards[id]).toMatchObject({ chat_id: "100", message_thread_id: topic[id] });
+    }
+    // a reply in a workspace's thread reaches that workspace only
+    await dm(100, "Green.", { message_thread_id: topic.widget, reply_to_message: { message_id: cards.widget.id, from: { id: 999 } } });
+    expect(gh2.last(1)).toBe("Owner: Green.");
+    expect(app.last(1)).not.toBe("Owner: Green.");
+    expect(lib.last(1)).not.toBe("Owner: Green.");
+    // the general area: a plain message is pointed to the threads; the instance's commands work as always
+    tg.calls = [];
+    await dm(100, "hello?");
+    expect(tg.sent("sendRichMessage")).toEqual([
+      expect.objectContaining({
+        chat_id: "100",
+        rich_message: {
+          html: "<p>💬 <b>Each workspace has its own thread</b></p><p>Write in the thread of the workspace you mean: <b>App</b>, <b>widget</b>, <b>lib</b>. Here, /setup and /workspaces work as always.</p>",
+        },
+      }),
+    ]);
+    expect(tg.sent("sendRichMessage")[0].message_thread_id).toBeUndefined();
+    await dm(100, "/workspaces");
+    expect(screen()).toContain('data="m:ws:widget">Open</tg-button>');
+    // binding it again keeps its thread
+    expect((await bind("app", "acme/app", "App")).status).toBe(200);
+    expect(tg.of("createForumTopic")).toEqual([]);
+    expect((await admin("GET", "/admin/workspaces/app")).body.workspace.chat.topicId).toBe(topic.app);
+  });
+
+  it("a Telegram that refuses the thread: the workspace keeps the whole private chat, and the setup says so", async () => {
+    tg.refuse.createForumTopic = "Bad Request: the chat is not a forum";
+    const r = await bind("app", "acme/app");
+    expect(r.body).toMatchObject({ ok: true, warning: "Telegram did not open a thread for this workspace, so its tickets use the whole private chat." });
+    expect((await admin("GET", "/admin/workspaces/app")).body.workspace.chat.topicId).toBeUndefined();
+    // a second one on the same whole chat is refused as before
+    expect((await bind("widget", "acme/widget")).body.message).toContain("another workspace is bound to the same chat and topic");
+    // in the wizard: the workspace is made, the sentence shown
+    await admin("DELETE", "/admin/workspaces/app");
+    await dm(200, "/setup");
+    await dm(200, "acme/lib");
+    await tap(200, "w:next:shared");
+    await tap(200, "w:next:single");
+    await tap(200, "w:next");
+    await tap(200, "w:next:here");
+    await dm(200, TOKEN);
+    await tap(200, "w:confirm");
+    expect(screen(200)).toContain("<p>⚠️ Telegram did not open a thread for this workspace, so its tickets use the whole private chat.</p>");
+    expect((await admin("GET", "/admin/workspaces/lib")).body.workspace.chat).toMatchObject({ chatId: "200" });
+    expect((await admin("GET", "/admin/workspaces/lib")).body.workspace.chat.topicId).toBeUndefined();
   });
 });
 

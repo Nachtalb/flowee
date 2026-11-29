@@ -62,7 +62,9 @@ export class StaticRegistry implements WorkspaceRegistry {
     return doc && x ? { doc: clone(doc), instance: x.instance, role: x.role } : undefined;
   }
   byChat(at: ChatRef) {
-    const d = [...this.docs.values()].find((w) => w.chat?.chatId === at.chat && (w.chat.topicId === undefined || w.chat.topicId === at.topic));
+    const here = [...this.docs.values()].filter((w) => w.chat?.chatId === at.chat);
+    // a topic's own workspace before one bound to the whole chat
+    const d = here.find((w) => w.chat?.topicId !== undefined && w.chat.topicId === at.topic) ?? here.find((w) => w.chat?.topicId === undefined);
     return d && clone(d);
   }
   people(digest: string) {

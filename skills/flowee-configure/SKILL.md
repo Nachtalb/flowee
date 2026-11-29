@@ -106,4 +106,7 @@ in the chat (`/workspaces` → the workspace → ✏️ Where tickets appear →
 - `features.uiReview` needs at least one of `paths`, `addedFiles`, `addedLines`.
 - A GitHub Projects board (`tracker.project`) needs a classic token with `repo` + `project`: a fine-grained token
   cannot write a user-owned project. Leave `project` out for a narrow token.
-- Two workspaces may not bind the same chat and topic, or share a repository, on one instance.
+- Two workspaces may not bind the same chat and topic, or share a repository, on one instance. Exception (managed
+  mode): several workspaces may name the same private chat with the instance bot and leave out `chat.topicId`; the
+  bot opens a thread per workspace and stores its id as `chat.topicId`. Do not invent a `topicId` for that case, and
+  expect the export to carry it afterwards. Standalone mode keeps one workspace per private chat.
