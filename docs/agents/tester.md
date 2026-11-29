@@ -26,7 +26,8 @@ clone never holds local changes.
      `HEAD` as the build and refuses locally unless `gates` passed on a clean `HEAD`. Add `--owner-check` when the
      change is something the owner sees (new or changed UI, wording, a shortcut): the result then also holds an
      owner card draft, `Kind: test` (board.md, "The owner card"). The board decides whether it reaches them. With
-     the `uiReview` feature the Worker also sends UI changes to the board, and then the card is required.
+     the `uiReview` feature the Worker also sends UI changes to the board, and then the card is required. A project
+     may require the build to be deployed before an owner check; its own docs say how.
    - **Fail:** `python3 <client> fail N < result.md`: per acceptance point, what you saw versus what was expected,
      with the command, screenshot or log lines. Any developer may pick it up: write it for a stranger.
    - **Cannot judge** (needs the owner's eyes, an unclear expectation, broken test equipment):
