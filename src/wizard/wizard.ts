@@ -121,8 +121,8 @@ export interface FlowInfo {
 export interface WizardHost {
   /** The flow's roles and switches; for a draft, with its extensions merged. */
   flow(d?: Draft): FlowInfo;
-  /** Why the user may not create another workspace, or null. */
-  refusal(user: string, replacing?: string): string | null;
+  /** Why the user may not save the workspace `id` (an existing one: change it; else: create one), or null. */
+  refusal(user: string, id?: string): string | null;
   freeId(base: string): string;
   /** The repository and its tracker of a pasted link or path (the tracker adapters know the shapes). */
   parseRepo(ref: string): PastedRepo | undefined;
@@ -1091,7 +1091,8 @@ export class Wizard {
 
   /** The final state `done`: the draft becomes the workspace (a refusal stays on the screen before). */
   private async done(s: Session) {
-    const why = this.host.refusal(s.user, s.draft.replaces);
+    // asked again at the end: the user may have lost the right meanwhile, or someone else taken the id
+    const why = this.host.refusal(s.user, s.draft.replaces ?? s.draft.id);
     if (why) {
       s.note = why;
       return this.show(s);

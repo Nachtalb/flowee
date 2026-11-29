@@ -257,9 +257,10 @@ export class InstanceHost implements InstanceApi {
       },
       setLive: (user, id) => self.setKv(`live:${user}`, String(id)),
       expectImport: (user, on) => (on ? self.setKv(`import:${user}`, String(Date.now())) : void self.store.exec("DELETE FROM kv WHERE k = ?", `import:${user}`)),
-      refusal(user, replacing) {
-        // a manager may change the workspace without being allowed to create any
-        if (replacing) return null;
+      refusal(user, id) {
+        // an existing workspace: its managers change it, whether or not they may create any
+        const d = id ? reg.get(id) : undefined;
+        if (d) return host.may(user, "configure", d) ? null : `Only the people who manage ${d.id} can change it; ask the one who set it up.`;
         if (!host.may(user, "setup")) return "Only the people this instance allows may set up workspaces; ask its owner.";
         const max = cfg.limits?.workspacesPerUser ?? 5;
         if (reg.ownedBy(user).length >= max) return `You have ${max} workspaces, the most this instance allows; delete one first.`;

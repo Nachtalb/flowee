@@ -598,8 +598,7 @@ export class Manager {
     if (!docs.length) problems.push("$.workspaces: must have at least 1 item(s).");
     if (problems.length) return refuse(problems);
     for (const d of docs) {
-      const old = this.host.doc(d.id);
-      const why = this.host.refusal(user, old && this.host.may(user, "import", old) ? d.id : undefined);
+      const why = this.host.refusal(user, d.id);
       if (why) return refuse([why]);
     }
     this.host.expectImport(user, false);

@@ -1242,6 +1242,32 @@ describe("the management menu: one living message", () => {
     expect(toast()).toBeUndefined();
   });
 
+  it("the confirm asks again: a manager removed during a change, or an id someone else took during an import, saves nothing", async () => {
+    await sharedSetup(100);
+    const doc = (await admin("GET", "/admin/workspaces/app")).body.workspace;
+    await admin("PUT", "/admin/workspaces/app", { ...doc, managers: ["300"] });
+    await dm(300, "/workspaces");
+    await tap(300, "m:ws:app");
+    await tap(300, "m:edit:app:flow");
+    await tap(300, "w:next:feature");
+    await tap(100, "m:mgrm:app:300:yes");
+    await tap(300, "w:next");
+    expect(screen(300)).toContain("Only the people who manage app can change it; ask the one who set it up.");
+    expect((await admin("GET", "/admin/workspaces/app")).body.workspace).toEqual({ ...doc, managers: undefined });
+    // 200 imports a new workspace; before the confirm the operator creates one of that id
+    const lib = { flowee: 1, id: "lib", flow: { preset: "trunk" }, tracker: { type: "github", repos: ["acme/lib"], token: "W_LIB_TRACKER" }, roles: [{ instance: "owner", role: "owner", secret: "W_LIB_OWNER" }], owners: [{ name: "A" }] };
+    await dm(200, "/start");
+    await tap(200, "m:import");
+    await dm(200, JSON.stringify({ ...lib, texts: { project: "Mine" } }));
+    expect(screen(200)).toContain("will create <code>lib</code>");
+    await admin("PUT", "/admin/workspaces/lib", lib);
+    await dm(200, TOKEN);
+    await tap(200, "w:confirm");
+    expect(screen(200)).toContain("Only the people who manage lib can change it; ask the one who set it up.");
+    const after = (await admin("GET", "/admin/workspaces/lib")).body;
+    expect([after.workspace.texts, after.owner]).toEqual([undefined, "100"]);
+  });
+
   it("the agents screen: who exists, its role, last seen, what it holds; pause and resume one, remove one and its ticket goes back to the queue", async () => {
     const s = await sharedSetup(100);
     app.add({ number: 1, state_label: "ready" });

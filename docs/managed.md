@@ -177,7 +177,9 @@ workspace up; a manager (the document's `managers`); a terminal `manager` and `m
 
 Besides the table: nobody removes the one who set a workspace up (they always manage it); setting one up counts
 against `instance.limits.workspacesPerUser` (default 5) of the one who sets it up; someone who already manages the
-workspace opening its invite leaves the invite unused; a workspace's last terminal person stays. In a bound group
+workspace opening its invite leaves the invite unused; a workspace's last terminal person stays. The confirm of a
+change, an import or a claim asks the table again, so a right lost meanwhile (a manager removed, an id someone else
+took) saves nothing. In a bound group
 the team answers the inbox too (`chat.members`, docs/telegram.md). `/admin` changes managers and people through the
 document (`PUT`) and the people paths; it cannot pause. The chat reaches a refusal with one sentence and changes
 nothing; `/admin` without the right token answers 401. In the standalone mode none of it is reachable: no menu, no
