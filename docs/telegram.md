@@ -20,7 +20,7 @@ Descriptions say what the bot is for, never who it is for.
 | Bot | Scope | Commands |
 |---|---|---|
 | instance bot | all private chats | `start` what Flowee does, `setup`, `workspaces`, `import`, `export` |
-| a workspace's bot (own or standalone) | default | the envoy's `start`, `todo`, `postponed`, `new` (docs/envoy.md row 1) |
+| a workspace's bot (own or standalone) | default | the envoy's `start`, `inbox`, `postponed`, `new`, `overview` (docs/envoy.md row 1) |
 | any bot serving a workspace | the bound chat (`chat` scope) | the envoy's commands with their counts (row 2) |
 
 Telegram has no command scope for one forum topic: in a group bound by one topic, the counts menu shows in the

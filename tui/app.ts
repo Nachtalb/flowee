@@ -143,7 +143,7 @@ export const HELP: [string, string][] = [
   ["n  /  p", "Next item / previous item"],
   ["o", "OK: answer the card with OK"],
   ["s", "Skip: move the item to the end"],
-  ["l", "List the open items"],
+  ["l", "Inbox: the open items"],
   ["t", "New ticket (then f to file it, x to drop it)"],
   ["a  or  Enter", "Write an answer to the card on screen"],
   ["Ctrl+S", "Send what you wrote (n then records it and moves on)"],
@@ -151,8 +151,8 @@ export const HELP: [string, string][] = [
   ["Esc", "Leave the editor (the draft stays) or close a window"],
   ["/", "Search the open items"],
   ["P", "Postponed tickets"],
-  ["W", "What is being worked on"],
-  [":", "A command: todo, postponed, working, stats, new, search words, start"],
+  ["W", "Overview: every open ticket and who has it"],
+  [":", "A command: inbox, postponed, overview, stats, new, search words, start"],
   ["Tab  Shift+Tab", "Move between the inbox, the card and the editor"],
   ["↑ ↓  j k", "Move in the inbox; move between buttons on the card"],
   ["Enter  Space", "Open the selected item; press the selected button; open or close a fold"],
@@ -324,7 +324,7 @@ export class App {
     }
     const ch = k.ch ?? "";
     // the bar's keys work before the bar arrived, as the commands they stand for
-    const cmd = !bar && !this.setup && !k.ctrl && !k.alt ? ({ n: "/next", p: "/prev", s: "/skip", t: "/new", l: "/todo" } as Record<string, string>)[ch] : undefined;
+    const cmd = !bar && !this.setup && !k.ctrl && !k.alt ? ({ n: "/next", p: "/prev", s: "/skip", t: "/new", l: "/inbox" } as Record<string, string>)[ch] : undefined;
     if (cmd) return this.command(cmd);
     if (!k.ctrl && !k.alt)
       switch (ch) {
@@ -341,11 +341,11 @@ export class App {
         case "/":
           return this.prompt("🔎 Search", "Words to find; all must match", (v) => v.trim() && this.command(`/search ${v.trim()}`));
         case ":":
-          return this.prompt("Command", "todo · postponed · working · stats · new · start · search words", (v) => v.trim() && this.command(`/${v.trim().replace(/^\//, "")}`));
+          return this.prompt("Command", "inbox · postponed · overview · stats · new · start · search words", (v) => v.trim() && this.command(`/${v.trim().replace(/^\//, "")}`));
         case "P":
           return this.command("/postponed");
         case "W":
-          return this.command("/working");
+          return this.command("/overview");
         case "r":
           if (this.ws) this.kick(this.ws);
           return this.say("Fetching…");
@@ -676,7 +676,7 @@ export class App {
     sc.fill(0, 0, sc.w, 1, this.c(REV));
     const name = this.seat ? `${this.seat.name}${this.seats.length > 1 ? " ▾" : ""}` : "";
     const left = ` Flowee · ${name}`;
-    const counts = this.conv.menu.filter((m) => m.command === "todo" || m.command === "postponed").map((m) => m.description.replace(/ items$| tickets$/, ""));
+    const counts = this.conv.menu.filter((m) => m.command === "inbox" || m.command === "postponed").map((m) => m.description.replace(/ items$| tickets$/, ""));
     const conn = { connecting: "◌ connecting", online: "● live", polling: "◐ polling", offline: "○ offline, retrying" }[this.conn];
     const right = `${counts.join(" · ")}${counts.length ? "  " : ""}${conn}  ? help `;
     const lw = Math.max(0, sc.w - width(right) - 1);
@@ -694,7 +694,7 @@ export class App {
   private drawInbox(sc: Screen, x: number, y: number, w: number, h: number) {
     const focused = this.area === "inbox";
     const head = this.conv.panel?.find((b) => "html" in b) as { html: string } | undefined;
-    const title = head ? plainOf([head]).replace(/^📋 /, "") : "Inbox";
+    const title = head ? plainOf([head]).replace(/^📥 /, "") : "Inbox";
     this.box(sc, x, y, w, h, title, focused, () => (this.area = "inbox"));
     const rows = this.inboxRows();
     const iw = w - 2;

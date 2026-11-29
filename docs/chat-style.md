@@ -17,7 +17,7 @@ follow them. The building blocks are written once, in `src/envoy/render.ts`; no 
 | What something is (a summary, problems, permissions) | `facts([[label, value], …])`; a row may carry its own button (`{cells, buttons}`) | a two-column (or one-column) table: `<tr><td>📦 Repositories</td><td>acme/app</td><td>[✏️ Change]</td></tr>` |
 | Detail most people skip | `details(summary, html)` | folded, like a card's Details |
 | What was wrong | `warning(sentence)` | `<p>⚠️ That does not look like a GitHub token; paste just the token.</p>`, under the text, above the buttons |
-| A list of things | `{table}` | head row, one blue `Open` button per row, like the envoy's 📋 List |
+| A list of things | `{table}` | head row, one blue `Open` button per row, like the envoy's 📥 Inbox |
 | Buttons | `row(...)` of `btn(label, data)`, `linkBtn(label, url)`, `copyBtn(label, text)` | centred rows in the message body |
 
 ## Layout (the owner's rules)
@@ -47,7 +47,7 @@ and `✖ Cancel` on one row, `« Back` / `« All workspaces` in the menu. Counte
 
 Emoji vocabulary: 🆕 new workspace, ✏️ change, 📂 workspaces, 📥 import, 📤 export, 🔑 secrets and tokens, 🤖 a bot,
 💬 a chat, 👥 a group, 🔀 way of working, 📦 repositories, ⏸ / ▶ paused / running, 🗑 delete, ✅ done or confirm,
-✖ cancelled, ⌛ expired, ⚠️ a problem, 👋 welcome; the envoy's own: 🧪 ❓ ⚖️ 💤 👀 📎 ✨ ➕ 📋 🔎 ⏭ ◀ ▶.
+✖ cancelled, ⌛ expired, ⚠️ a problem, 👋 welcome; the envoy's own: 🧪 ❓ ⚖️ 💤 👀 📎 ✨ ➕ 📋 📥 📊 🔎 ⏭ ◀ ▶.
 
 ## Wording
 

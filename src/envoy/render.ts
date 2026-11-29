@@ -185,10 +185,10 @@ export function nav(current: number | undefined, left: number): View {
   const v: View = [];
   if (left === 0) v.push({ html: "<p>✨ Inbox empty</p>" });
   else if (current === undefined) v.push({ html: `<p>${left} open</p>` });
-  v.push(row(btn("➕ New ticket", "t"), btn("🛠 Working", "W:0")));
+  v.push(row(btn("➕ New ticket", "t"), btn("📊 Overview", "W:0")));
   const b = [btn("◀ Prev", "p")];
   if (current !== undefined && left > 0) b.push(btn("✅ OK", "k"), btn("⏭ Skip", "s"));
-  b.push(btn("📋 List", "L:0"));
+  b.push(btn("📥 Inbox", "L:0"));
   if (left > 0) b.push(btn("▶ Next", "n"));
   return [...v, row(...b)];
 }
@@ -225,7 +225,7 @@ export function list(rows: Item[], heading: string, page: number, pages: number,
 /** The open items in one table, every row with its Open button: a backend's side view (the terminal's inbox pane). */
 export function panel(rows: Item[], postponedCount: number, answeredToday: number, now: number): View {
   const facts = [`${rows.length} open`, `${answeredToday} answered today`, ...(postponedCount ? [`💤 ${postponedCount} postponed`] : [])];
-  return [{ html: `<p><b>📋 Inbox</b> · ${facts.join(" · ")}</p>` }, rows.length ? table(rows, "o", now) : { html: "<p>✨ Inbox empty</p>" }];
+  return [{ html: `<p><b>📥 Inbox</b> · ${facts.join(" · ")}</p>` }, rows.length ? table(rows, "o", now) : { html: "<p>✨ Inbox empty</p>" }];
 }
 
 export function postponed(rows: Item[], total: number, page: number, pages: number, now: number): View {
@@ -236,18 +236,18 @@ export function postponed(rows: Item[], total: number, page: number, pages: numb
   ];
 }
 
-/** A ticket an agent claims, as the 🛠 Working table shows it. */
-export type Claimed = { label: string; url: string; state: string; agent: string; since: number; title: string };
+/** An open ticket as the 📊 Overview table shows it: `who` has it, `since` its claim (unclaimed: none). */
+export type Placed = { label: string; url: string; state: string; who: string; since?: number; title: string };
 
-export function working(rows: Claimed[], total: number, page: number, pages: number, now: number): View {
-  if (!total) return [{ html: "<p>💤 Nothing is being worked on</p>" }, listButtons("W", 0, 1, false)];
+export function overview(rows: Placed[], total: number, page: number, pages: number, now: number): View {
+  if (!total) return [{ html: "<p>✨ Nothing open</p>" }, listButtons("W", 0, 1, false)];
   return [
-    { html: `<p><b>🛠 ${total} being worked on</b></p>` },
+    { html: `<p><b>📊 ${total} open tickets</b></p>` },
     {
       table: {
-        head: ["#", "State", "Agent", "For", "Title", ""],
+        head: ["#", "State", "Who", "For", "Title", ""],
         rows: rows.map((c) => ({
-          cells: [c.label.replace(/^#/, ""), esc(c.state), esc(c.agent), waited(c.since, now), esc(cut(c.title, 40))],
+          cells: [c.label.replace(/^#/, ""), esc(c.state), esc(c.who), c.since === undefined ? "" : waited(c.since, now), esc(cut(c.title, 40))],
           buttons: [linkBtn("Open", c.url)],
         })),
       },

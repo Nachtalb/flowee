@@ -23,7 +23,7 @@ exports[`every view in the terminal > 80x24: no overflow, no cut button, every b
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  t  ➕ New ticket  W  🛠 Working  p  ◀ Prev  l  📋 List
+  t  ➕ New ticket  W  📊 Overview  p  ◀ Prev  l  📥 Inbox
  ? shows every key."
 `;
 
@@ -76,8 +76,8 @@ exports[`every view in the terminal > 80x24: no overflow, no cut button, every b
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  t  ➕ New ticket  W  🛠 Working  p  ◀ Prev  o  ✅ OK  s  ⏭ Skip
-  l  📋 List  n  ▶ Next
+  t  ➕ New ticket  W  📊 Overview  p  ◀ Prev  o  ✅ OK  s  ⏭ Skip
+  l  📥 Inbox  n  ▶ Next
  ? shows every key."
 `;
 
@@ -351,6 +351,33 @@ exports[`every view in the terminal > 80x24: no overflow, no cut button, every b
  🔔 ⚡ Instant updates are off for acme/shop: Flowee polls every m…   ! 1 notice"
 `;
 
+exports[`every view in the terminal > 80x24: no overflow, no cut button, every button reachable > overview empty 80x24 1`] = `
+" Flowee · Shop                                             ◌ connecting  ? help
+┌─ Inbox ──────────────────────────────────────────────────────────────────────┐
+│ Loading…                                                                     │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+┏━ Flowee ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ ✨ Nothing open                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  b  « Back
+ ? shows every key."
+`;
+
 exports[`every view in the terminal > 80x24: no overflow, no cut button, every button reachable > panel 80x24 1`] = `
 " Flowee · Shop                                             ◌ connecting  ? help
 ┌─ Inbox ──────────────────────────────────────────────────────────────────────┐
@@ -360,7 +387,7 @@ exports[`every view in the terminal > 80x24: no overflow, no cut button, every b
 │                                                                              │
 └──────────────────────────────────────────────────────────────────────────────┘
 ┏━ Flowee ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ 📋 Inbox · 3 open · 2 answered today · 💤 1 postponed                        ┃
+┃ 📥 Inbox · 3 open · 2 answered today · 💤 1 postponed                        ┃
 ┃                                                                              ┃
 ┃ #  Kind      Waiting  Title                                                  ┃
 ┃ 1  Question  7 min    Ticket 1 with a title long enough to wr…  [ Open ]     ┃
@@ -616,8 +643,8 @@ exports[`every view in the terminal > 80x24: no overflow, no cut button, every b
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  t  ➕ New ticket  W  🛠 Working  p  ◀ Prev  o  ✅ OK  s  ⏭ Skip
-  l  📋 List  n  ▶ Next
+  t  ➕ New ticket  W  📊 Overview  p  ◀ Prev  o  ✅ OK  s  ⏭ Skip
+  l  📥 Inbox  n  ▶ Next
  ? shows every key."
 `;
 
@@ -1350,33 +1377,6 @@ exports[`every view in the terminal > 80x24: no overflow, no cut button, every b
  ? shows every key."
 `;
 
-exports[`every view in the terminal > 80x24: no overflow, no cut button, every button reachable > working empty 80x24 1`] = `
-" Flowee · Shop                                             ◌ connecting  ? help
-┌─ Inbox ──────────────────────────────────────────────────────────────────────┐
-│ Loading…                                                                     │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-└──────────────────────────────────────────────────────────────────────────────┘
-┏━ Flowee ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ 💤 Nothing is being worked on                                                ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  b  « Back
- ? shows every key."
-`;
-
 exports[`every view in the terminal > 140x40: no overflow, no cut button, every button reachable > bar empty inbox 140x40 1`] = `
 " Flowee · Shop                                                                                                         ◌ connecting  ? help
 ┌─ Inbox ────────────────────────────────────────┐┏━ Flowee ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
@@ -1416,7 +1416,7 @@ exports[`every view in the terminal > 140x40: no overflow, no cut button, every 
 │                                                │┃                                                                                        ┃
 │                                                │┃                                                                                        ┃
 └────────────────────────────────────────────────┘┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  t  ➕ New ticket  W  🛠 Working  p  ◀ Prev  l  📋 List
+  t  ➕ New ticket  W  📊 Overview  p  ◀ Prev  l  📥 Inbox
  ? shows every key."
 `;
 
@@ -1502,7 +1502,7 @@ exports[`every view in the terminal > 140x40: no overflow, no cut button, every 
 │                                                │┃                                                                                        ┃
 │                                                │┃                                                                                        ┃
 └────────────────────────────────────────────────┘┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  t  ➕ New ticket  W  🛠 Working  p  ◀ Prev  o  ✅ OK  s  ⏭ Skip  l  📋 List  n  ▶ Next
+  t  ➕ New ticket  W  📊 Overview  p  ◀ Prev  o  ✅ OK  s  ⏭ Skip  l  📥 Inbox  n  ▶ Next
  ? shows every key."
 `;
 
@@ -1936,10 +1936,53 @@ exports[`every view in the terminal > 140x40: no overflow, no cut button, every 
  🔔 ⚡ Instant updates are off for acme/shop: Flowee polls every minute.                                                          ! 1 notice"
 `;
 
+exports[`every view in the terminal > 140x40: no overflow, no cut button, every button reachable > overview empty 140x40 1`] = `
+" Flowee · Shop                                                                                                         ◌ connecting  ? help
+┌─ Inbox ────────────────────────────────────────┐┏━ Flowee ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ Loading…                                       │┃ ✨ Nothing open                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+└────────────────────────────────────────────────┘┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  b  « Back
+ ? shows every key."
+`;
+
 exports[`every view in the terminal > 140x40: no overflow, no cut button, every button reachable > panel 140x40 1`] = `
 " Flowee · Shop                                                                                                         ◌ connecting  ? help
 ┌─ Inbox ────────────────────────────────────────┐┏━ Flowee ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ Loading…                                       │┃ 📋 Inbox · 3 open · 2 answered today · 💤 1 postponed                                  ┃
+│ Loading…                                       │┃ 📥 Inbox · 3 open · 2 answered today · 💤 1 postponed                                  ┃
 │                                                │┃                                                                                        ┃
 │                                                │┃ #  Kind      Waiting  Title                                                            ┃
 │                                                │┃ 1  Question  7 min    Ticket 1 with a title long enough to wr…  [ Open ]               ┃
@@ -2362,7 +2405,7 @@ exports[`every view in the terminal > 140x40: no overflow, no cut button, every 
 │                                                │┃                                                                                        ┃
 │                                                │┃                                                                                        ┃
 └────────────────────────────────────────────────┘┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  t  ➕ New ticket  W  🛠 Working  p  ◀ Prev  o  ✅ OK  s  ⏭ Skip  l  📋 List  n  ▶ Next
+  t  ➕ New ticket  W  📊 Overview  p  ◀ Prev  o  ✅ OK  s  ⏭ Skip  l  📥 Inbox  n  ▶ Next
  ? shows every key."
 `;
 
@@ -3524,48 +3567,5 @@ exports[`every view in the terminal > 140x40: no overflow, no cut button, every 
 │                                                │┃                                                                                        ┃
 └────────────────────────────────────────────────┘┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 
- ? shows every key."
-`;
-
-exports[`every view in the terminal > 140x40: no overflow, no cut button, every button reachable > working empty 140x40 1`] = `
-" Flowee · Shop                                                                                                         ◌ connecting  ? help
-┌─ Inbox ────────────────────────────────────────┐┏━ Flowee ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ Loading…                                       │┃ 💤 Nothing is being worked on                                                          ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
-└────────────────────────────────────────────────┘┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  b  « Back
  ? shows every key."
 `;

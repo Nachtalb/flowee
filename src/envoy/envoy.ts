@@ -20,6 +20,7 @@ import {
   newBar,
   next,
   okRow,
+  overview,
   page,
   panel,
   paragraphs,
@@ -32,7 +33,6 @@ import {
   todoHeader,
   visit,
   waited,
-  working,
 } from "./render";
 
 const MAX_DOWNLOAD = 20 * 1024 * 1024;
@@ -59,16 +59,16 @@ const UI = "envoy.2";
 
 export const COMMANDS: Command[] = [
   { command: "start", description: "what this bot does" },
-  { command: "todo", description: "open items" },
+  { command: "inbox", description: "open items" },
   { command: "postponed", description: "postponed tickets" },
   { command: "new", description: "new ticket" },
-  { command: "working", description: "being worked on" },
+  { command: "overview", description: "every open ticket" },
 ];
 /** A workspace's own bot: no inline mode, no bot management, joins groups, privacy mode on (docs/telegram.md). */
 export const OWN_BOT = { readAllGroupMessages: false, canJoinGroups: true, topicsInPrivate: false, inline: false, manageBots: false };
 // Telegram's command shape: commands not Flowee's (another bot's, unknown names) are never text
 const COMMAND = /^\/\w{1,32}(@\w+)?(\s|$)/;
-const NAMES = ["start", "todo", "postponed", "new", "next", "prev", "skip", "stats", "help", "search", "working"];
+const NAMES = ["start", "inbox", "todo", "postponed", "new", "next", "prev", "skip", "stats", "help", "search", "overview", "working"];
 const SEARCH_USAGE = "Usage: /search words to find";
 
 type Row = { n: number; comment_id: number | null; card: string; title: string; url: string; status: string; ts: number };
@@ -293,16 +293,30 @@ export class Envoy implements Inbox {
     return postponed(all.slice(a, b), all.length, q, pages, this.now());
   }
 
-  /** The claimed tickets, oldest claim first; a claim on a ticket no longer open is not shown. */
-  private async workingView(p: number) {
+  /** Every open ticket with who has it: claimed (oldest claim first), the board's, other queues, the owner's, postponed. */
+  private async overviewView(p: number) {
     const f = this.f;
-    const issues = new Map((await f.events.openIssues()).map((i) => [i.n, i]));
-    const all = this.rows<{ n: number; instance: string; since: number }>("SELECT n, instance, since FROM claims ORDER BY since, n").flatMap((c) => {
-      const i = issues.get(c.n);
-      return i ? [{ label: f.label(c.n), url: i.url, state: f.stateOrNull(i) ?? "?", agent: c.instance, since: c.since, title: i.title }] : [];
-    });
+    const claims = new Map(this.rows<{ n: number; instance: string; since: number }>("SELECT n, instance, since FROM claims").map((c) => [c.n, c]));
+    const inbox = new Set(this.openItems().map((i) => i.n));
+    const all = (await f.events.openIssues())
+      .map((i) => {
+        const s = f.stateOrNull(i);
+        const m = s === null ? undefined : f.flow.meta(s);
+        const c = claims.get(i.n);
+        // two state labels (no state): the board fixes it
+        const role = m ? (m.claimable?.role ?? m.holder) : "board";
+        const [rank, who] = c
+          ? [0, c.instance]
+          : m?.parked
+            ? [4, "postponed"]
+            : inbox.has(i.n) || !role
+              ? [3, "you"]
+              : [role === "board" ? 1 : 2, role];
+        return { rank, label: f.label(i.n), n: i.n, url: i.url, state: s ?? "?", who, since: c?.since, title: i.title };
+      })
+      .sort((a, b) => a.rank - b.rank || (a.since ?? 0) - (b.since ?? 0) || (a.rank === 2 ? a.who.localeCompare(b.who) : 0) || a.n - b.n);
     const [q, pages, a, b] = page(all.length, p);
-    return working(all.slice(a, b), all.length, q, pages, this.now());
+    return overview(all.slice(a, b), all.length, q, pages, this.now());
   }
 
   private resultsView(p: number) {
@@ -502,7 +516,7 @@ export class Envoy implements Inbox {
     const n = this.openCount();
     const p = this.postponedItems().length;
     const cmds = [
-      ...COMMANDS.map((c) => (c.command === "todo" ? { ...c, description: `${n} open items` } : c.command === "postponed" ? { ...c, description: `${p} postponed tickets` } : c)),
+      ...COMMANDS.map((c) => (c.command === "inbox" ? { ...c, description: `${n} open items` } : c.command === "postponed" ? { ...c, description: `${p} postponed tickets` } : c)),
       ...this.shared,
     ];
     // a backend with a side view keeps the open items there (it skips one that did not change)
@@ -573,14 +587,17 @@ export class Envoy implements Inbox {
         else await this.postNav(this.navView());
         break;
       }
+      // /todo and /working: the former names, typed from habit
+      case "inbox":
       case "todo":
         await this.postNav(this.listView(0));
         break;
       case "postponed":
         await this.postNav(this.postponedView(0));
         break;
+      case "overview":
       case "working":
-        await this.postNav(await this.workingView(0));
+        await this.postNav(await this.overviewView(0));
         break;
       case "search":
         toast = await this.showResults(args);
@@ -656,7 +673,7 @@ export class Envoy implements Inbox {
               : button.b === "P"
                 ? this.postponedView(button.page)
                 : button.b === "W"
-                  ? await this.workingView(button.page)
+                  ? await this.overviewView(button.page)
                   : this.navView();
         await this.chat.editView(this.at, pressed, view);
         if (button.b === "S") this.set(KV.results, pressed);

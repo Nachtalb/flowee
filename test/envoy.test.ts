@@ -118,10 +118,10 @@ describe("cards and notes (12-18, 20, 47)", () => {
     expect(tg.of("setMyCommands")[0]).toEqual({
       commands: [
         { command: "start", description: "what this bot does" },
-        { command: "todo", description: "1 open items" },
+        { command: "inbox", description: "1 open items" },
         { command: "postponed", description: "0 postponed tickets" },
         { command: "new", description: "new ticket" },
-        { command: "working", description: "being worked on" },
+        { command: "overview", description: "every open ticket" },
       ],
       scope: { type: "chat", chat_id: "100000001" },
     });
@@ -162,7 +162,7 @@ describe("the bar (21-28)", () => {
     expect(html(c)).toContain("<details open><summary>Details</summary><p><b>Changed:</b></p><p>Lessons load faster</p>");
     expect(html(b)).toBe(nav(1, 1));
     expect(html(b)).toBe(
-      '<tg-button-row align="center"><tg-button type="callback_data" data="t">➕ New ticket</tg-button><tg-button type="callback_data" data="W:0">🛠 Working</tg-button></tg-button-row><tg-button-row align="center"><tg-button type="callback_data" data="p">◀ Prev</tg-button><tg-button type="callback_data" data="k">✅ OK</tg-button><tg-button type="callback_data" data="s">⏭ Skip</tg-button><tg-button type="callback_data" data="L:0">📋 List</tg-button><tg-button type="callback_data" data="n">▶ Next</tg-button></tg-button-row>',
+      '<tg-button-row align="center"><tg-button type="callback_data" data="t">➕ New ticket</tg-button><tg-button type="callback_data" data="W:0">📊 Overview</tg-button></tg-button-row><tg-button-row align="center"><tg-button type="callback_data" data="p">◀ Prev</tg-button><tg-button type="callback_data" data="k">✅ OK</tg-button><tg-button type="callback_data" data="s">⏭ Skip</tg-button><tg-button type="callback_data" data="L:0">📥 Inbox</tg-button><tg-button type="callback_data" data="n">▶ Next</tg-button></tg-button-row>',
     );
     expect(b.reply_parameters).toEqual({ message_id: c.id, allow_sending_without_reply: true });
     await hook(msg("/start"));
@@ -232,9 +232,9 @@ describe("the bar (21-28)", () => {
     expect(gh.last(2)).toBe("Ann: typed");
   });
 
-  it("📋 List, paging, Open and « Back take turns in the bar (5, 27, 28)", async () => {
+  it("📥 Inbox, paging, Open and « Back take turns in the bar (5, 27, 28)", async () => {
     for (let n = 1; n <= 9; n++) await escalated(n);
-    await hook(msg("/todo"));
+    await hook(msg("/inbox"));
     const [list] = rich();
     expect(html(list).startsWith("<p><b>9 open · 0 answered today</b></p><table bordered striped compact>")).toBe(true);
     expect(html(list)).toContain(
@@ -252,11 +252,47 @@ describe("the bar (21-28)", () => {
     expect(html(tg.of("editMessageText").at(-1) as never)).toBe(nav(9, 9));
   });
 
-  it("🛠 Working and /working: the claims, oldest first, Open links, paging, « Back; none (55, 56)", async () => {
+  it("📊 Overview and /overview: every open ticket, who has it, in order (56)", async () => {
+    const t0 = Date.now();
+    gh.add({ number: 1, state_label: "postponed" });
+    await escalated(2);
+    gh.add({ number: 3, state_label: "ready for testing" });
+    gh.add({ number: 4, state_label: "ready" });
+    gh.add({ number: 5, state_label: "needs triage" });
+    gh.add({ number: 6, state_label: "board review" });
+    gh.add({ number: 7, state_label: "testing" });
+    await claim(7, "tester", "tester", t0 - 5 * 60e3);
+    gh.add({ number: 8, state_label: "in development" });
+    await claim(8, "dev1", "developer", t0 - 30 * 60e3);
+    gh.add({ number: 9, state_label: "in development" });
+    // two state labels: no state, the board's to fix
+    gh.add({ number: 10, state_label: ["ready", "testing"] });
+    await inFlow((f) => f.cron());
+    tg.calls = [];
+    await hook(msg("/overview"));
+    const [p1] = rich();
+    expect(html(p1).startsWith("<p><b>📊 10 open tickets</b></p><table bordered striped compact><tr><th>#</th><th>State</th><th>Who</th><th>For</th><th>Title</th>")).toBe(true);
+    const rows = (v: string) => [...v.matchAll(/<tr><td>(\d+)<\/td><td>([^<]*)<\/td><td>([^<]*)<\/td><td>([^<]*)<\/td>/g)].map((m) => m.slice(1).join(" "));
+    expect(rows(html(p1))).toEqual([
+      "8 in development dev1 30 min",
+      "7 testing tester 5 min",
+      "5 needs triage board ",
+      "6 board review board ",
+      "10 ? board ",
+      "4 ready developer ",
+      "9 in development developer ",
+      "3 ready for testing tester ",
+    ]);
+    expect(html(p1)).toContain(`<td><tg-button type="url" url="${ISSUE(8)}">Open</tg-button></td>`);
+    await hook(press("W:1", p1.id));
+    expect(rows(html(tg.of("editMessageText").at(-1) as never))).toEqual(["2 human review you ", "1 postponed postponed "]);
+  });
+
+  it("📊 Overview and the former /working: paging, « Back; nothing open (55, 56)", async () => {
     const back = '<tg-button-row align="center"><tg-button type="callback_data" data="b">« Back</tg-button></tg-button-row>';
     await hook(msg("/working"));
     const [view] = rich();
-    expect(html(view)).toBe(`<p>💤 Nothing is being worked on</p>${back}`);
+    expect(html(view)).toBe(`<p>✨ Nothing open</p>${back}`);
     const t0 = Date.now();
     for (let n = 1; n <= 9; n++) {
       gh.add({ number: n, state_label: "in development" });
@@ -270,7 +306,7 @@ describe("the bar (21-28)", () => {
     await hook(press("W:0", view.id));
     const [p1] = tg.of("editMessageText");
     expect(p1.message_id).toBe(view.id);
-    expect(html(p1).startsWith("<p><b>🛠 9 being worked on</b></p><table bordered striped compact><tr><th>#</th><th>State</th><th>Agent</th><th>For</th><th>Title</th>")).toBe(true);
+    expect(html(p1).startsWith("<p><b>📊 9 open tickets</b></p><table bordered striped compact><tr><th>#</th><th>State</th><th>Who</th><th>For</th><th>Title</th>")).toBe(true);
     expect(html(p1)).toContain(`<tr><td>1</td><td>in development</td><td>dev1</td><td>19 min</td><td>Ticket 1</td><td><tg-button type="url" url="${ISSUE(1)}">Open</tg-button></td></tr>`);
     expect(html(p1)).toContain('<tg-button type="disabled">1/2</tg-button>');
     expect(html(p1)).not.toContain("<td>9</td>");
@@ -279,25 +315,20 @@ describe("the bar (21-28)", () => {
     // a stale page shows the current data
     await inFlow((f) => f.sql.exec("DELETE FROM claims WHERE n > 2"));
     await hook(press("W:1", view.id));
-    const stale = html(tg.of("editMessageText").at(-1) as never);
-    expect(stale.startsWith("<p><b>🛠 2 being worked on</b></p>")).toBe(true);
-    expect(stale).not.toContain("1/");
+    expect(html(tg.of("editMessageText").at(-1) as never)).toContain("<td>9</td><td>in development</td><td>developer</td><td></td>");
     await hook(press("b", view.id));
     expect(html(tg.of("editMessageText").at(-1) as never)).toBe(nav(undefined, 0));
-    await inFlow((f) => f.sql.exec("DELETE FROM claims"));
-    await hook(press("W:0", view.id));
-    expect(html(tg.of("editMessageText").at(-1) as never)).toBe(`<p>💤 Nothing is being worked on</p>${back}`);
   });
 
-  it("🛠 Working over several repositories shows alias#n (56)", async () => {
+  it("📊 Overview over several repositories shows alias#n (56)", async () => {
     await wipe("multi");
     app.add({ number: 3, state_label: "in development" });
     lib.add({ number: 3, state_label: "ready" });
     await claim(3, "dev1", "developer", Date.now(), "multi");
     await claim(SLOT + 3, "tester", "tester", Date.now(), "multi");
-    await hook({ update_id: uid++, message: { message_id: 70100, from: { id: 777 }, chat: { id: 777, type: "private" }, date: 1, text: "/working" } });
+    await hook({ update_id: uid++, message: { message_id: 70100, from: { id: 777 }, chat: { id: 777, type: "private" }, date: 1, text: "/overview" } });
     const v = html(rich().at(-1) as never);
-    expect(v).toContain("<p><b>🛠 2 being worked on</b></p>");
+    expect(v).toContain("<p><b>📊 2 open tickets</b></p>");
     expect(v).toContain("<tr><td>app#3</td><td>in development</td><td>dev1</td>");
     expect(v).toContain("<tr><td>lib#3</td><td>ready</td><td>tester</td>");
   });
@@ -632,10 +663,10 @@ describe("commands, digest, old interface (1-11, 33, 48, 49, 52)", () => {
     expect(tg.of("setMyCommands")[0]).toEqual({
       commands: [
         { command: "start", description: "what this bot does" },
-        { command: "todo", description: "open items" },
+        { command: "inbox", description: "open items" },
         { command: "postponed", description: "postponed tickets" },
         { command: "new", description: "new ticket" },
-        { command: "working", description: "being worked on" },
+        { command: "overview", description: "every open ticket" },
       ],
     });
     const photo = tg.of("setMyProfilePhoto")[0];

@@ -46,7 +46,7 @@ instance does not serve them (too large for its static material), it serves this
 │                                     │┌─ ✎ Your answer… · a to write ───────────────────┐
 │                                     ││ Your answer…                                     │
 └─────────────────────────────────────┘└──────────────────────────────────────────────────┘
-  t  ➕ New ticket  p  ◀ Prev  o  ✅ OK  s  ⏭ Skip  l  📋 List  n  ▶ Next
+  t  ➕ New ticket  p  ◀ Prev  o  ✅ OK  s  ⏭ Skip  l  📥 Inbox  n  ▶ Next
  ✅ #4 OK                                                                     ! 2 notices
 ```
 
@@ -65,7 +65,7 @@ webhooks off or back on); `!` lists all notices. Below 100 columns the inbox goe
 | `n` / `p` | Next item / previous item |
 | `o` | OK: answers the card with OK |
 | `s` | Skip: the item goes to the end |
-| `l` | List the open items (`[` `]` page, `b` back) |
+| `l` | 📥 Inbox: the open items (`[` `]` page, `b` back) |
 | `t` | New ticket: write it in the editor, `f` files it, `x` drops it |
 | `a` or `Enter` | Write an answer to the card on screen |
 | `Ctrl+S` (or `Alt+Enter`) | Send what you wrote; `n` then records it and moves on, `o` adds OK |
@@ -73,8 +73,8 @@ webhooks off or back on); `!` lists all notices. Below 100 columns the inbox goe
 | `Esc` | Leave the editor (the draft stays, one per ticket) or close a window |
 | `/` | Search the open items |
 | `P` | Postponed tickets |
-| `W` | What is being worked on: the tickets the agents claim (`[` `]` page, `b` back) |
-| `:` | A command: `todo`, `postponed`, `working`, `stats`, `new`, `start`, `search words` |
+| `W` | 📊 Overview: every open ticket and who has it (`[` `]` page, `b` back) |
+| `:` | A command: `inbox`, `postponed`, `overview`, `stats`, `new`, `start`, `search words` |
 | `Tab` / `Shift+Tab` | Inbox, card, editor |
 | `↑` `↓` `j` `k` | Move in the inbox; move between the buttons, links and folds of the card |
 | `Enter` / `Space` | Open the selected item; press the selected button; open or close a fold |

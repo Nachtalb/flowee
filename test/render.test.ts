@@ -100,7 +100,7 @@ describe("bar and lists", () => {
 
   it("the bar under a card is buttons only, Next last", () => {
     expect(nav(977, 3)).toBe(
-      '<tg-button-row align="center"><tg-button type="callback_data" data="t">➕ New ticket</tg-button><tg-button type="callback_data" data="W:0">🛠 Working</tg-button></tg-button-row><tg-button-row align="center"><tg-button type="callback_data" data="p">◀ Prev</tg-button><tg-button type="callback_data" data="k">✅ OK</tg-button><tg-button type="callback_data" data="s">⏭ Skip</tg-button><tg-button type="callback_data" data="L:0">📋 List</tg-button><tg-button type="callback_data" data="n">▶ Next</tg-button></tg-button-row>',
+      '<tg-button-row align="center"><tg-button type="callback_data" data="t">➕ New ticket</tg-button><tg-button type="callback_data" data="W:0">📊 Overview</tg-button></tg-button-row><tg-button-row align="center"><tg-button type="callback_data" data="p">◀ Prev</tg-button><tg-button type="callback_data" data="k">✅ OK</tg-button><tg-button type="callback_data" data="s">⏭ Skip</tg-button><tg-button type="callback_data" data="L:0">📥 Inbox</tg-button><tg-button type="callback_data" data="n">▶ Next</tg-button></tg-button-row>',
     );
     expect(nav(undefined, 3).startsWith("<p>3 open</p>")).toBe(true);
     const empty = nav(977, 0);

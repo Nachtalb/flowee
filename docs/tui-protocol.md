@@ -66,7 +66,7 @@ A frame is exactly one of:
 | Frame | Meaning |
 | --- | --- |
 | `press: {data, message}` | A button with `data` was pressed on message `message`. |
-| `text: {text, replyTo?}` | Typed text. `replyTo` the message it answers (the card being worked on, a prompt): without it, text goes to the card on screen as on Telegram. A text starting with `/` is a command (`/start`, `/todo`, `/postponed`, `/working`, `/new`, `/next`, `/prev`, `/skip`, `/stats`, `/search words`). |
+| `text: {text, replyTo?}` | Typed text. `replyTo` the message it answers (the card being worked on, a prompt): without it, text goes to the card on screen as on Telegram. A text starting with `/` is a command (`/start`, `/inbox`, `/postponed`, `/overview`, `/new`, `/next`, `/prev`, `/skip`, `/stats`, `/search words`). |
 | `file: {name, data, caption?, replyTo?}` | A file, `data` base64, at most 20 MB. It answers like a photo or document sent on Telegram: uploaded to the workspace's file store, linked in the answer. |
 
 The answer:
@@ -102,7 +102,7 @@ nothing.
 | `put` | `msg` | Adds the message or replaces the one with the same `id` (an edit). |
 | `del` | `id` | Removes the message. |
 | `toast` | `text`, `to?` | Shows `text` briefly when `to` is absent or the person's id (the answer to their press). |
-| `menu` | `commands` | The command list with its counts (`{command, description}`; `todo`: "3 open items"). |
+| `menu` | `commands` | The command list with its counts (`{command, description}`; `inbox`: "3 open items"). |
 | `panel` | `view` | The side view: the open items as a table, each row with its Open button (the inbox pane). |
 
 A message (`msg`):

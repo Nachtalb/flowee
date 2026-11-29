@@ -18,7 +18,7 @@ export function buttons(v: View | undefined): Button[] {
 }
 
 const hasTable = (v?: View) => !!v?.some((b) => "table" in b && b.table.rows.some((r) => r.buttons?.length));
-// a list, search or 🛠 Working in the bar: its « Back puts it in the main pane, rows or not
+// a list, search or 📊 Overview in the bar: its « Back puts it in the main pane, rows or not
 const listed = (v?: View) => hasTable(v) || buttons(v).some((b) => b.data === "b");
 const navOnly = (v?: View) => buttons(v).length > 0 && buttons(v).every((b) => !b.data || NAV.test(b.data));
 const okOnly = (v?: View) => {

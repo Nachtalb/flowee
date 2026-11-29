@@ -90,7 +90,7 @@ describe("a team in a group", () => {
     expect(tg.of("answerCallbackQuery").at(-1)?.text).toBe("#2 was already answered by Hal via chat");
   });
 
-  it("/working and 🛠 Working show the claims in the group and in the topic", async () => {
+  it("/working and 📊 Overview show the open tickets in the group and in the topic", async () => {
     crew.add({ number: 7, state_label: "in development" });
     await claim(7, "dev1", "developer", Date.now(), "crew");
     const command = (chat: number, text: string, topic?: number) => {
@@ -105,7 +105,7 @@ describe("a team in a group", () => {
     await hook(command(-100903, "/working", 4));
     const t = tg.sent("sendRichMessage").at(-1);
     expect(t).toMatchObject({ chat_id: "-100903", message_thread_id: 4 });
-    expect(t?.rich_message.html).toMatch(/^<p>💤 Nothing is being worked on<\/p>/);
+    expect(t?.rich_message.html).toMatch(/^<p>✨ Nothing open<\/p>/);
     await hook({
       update_id: ++uid,
       callback_query: { id: `q${uid}`, from: person(310, "Fay"), data: "W:0", message: { message_id: t?.id, message_thread_id: 4, chat: { id: -100903 } } },

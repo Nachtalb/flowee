@@ -21,14 +21,14 @@ Names used below:
 
 | # | Behaviour |
 |---|---|
-| 1 | `setMyCommands` (default scope), in this order: `start` "what this bot does", `todo` "open items", `postponed` "postponed tickets", `new` "new ticket", `working` "being worked on". |
-| 2 | Per-chat menu (scope `chat`) with counts: `todo` "`N` open items", `postponed` "`P` postponed tickets"; set after every command, button, recorded answer and poll, only when the whole list changed; a failed call is not retried until `/start`. |
+| 1 | `setMyCommands` (default scope), in this order: `start` "what this bot does", `inbox` "open items", `postponed` "postponed tickets", `new` "new ticket", `overview` "every open ticket". The former `/todo` and `/working` still work when typed (as `/inbox` and `/overview`) but are not listed. |
+| 2 | Per-chat menu (scope `chat`) with counts: `inbox` "`N` open items", `postponed` "`P` postponed tickets"; set after every command, button, recorded answer and poll, only when the whole list changed; a failed call is not retried until `/start`. |
 | 3 | Hidden commands that work when typed: `/next`, `/prev`, `/skip`, `/stats`, `/help`, `/search <words>`; arguments of the others are ignored; `/cmd@OtherBot` and unknown commands (Telegram's shape: `/` + 1–32 letters, digits or `_`, optional `@bot`, then a space or the end; a photo's caption too) are ignored in every chat: no draft, no answer, no reply; a reply to a card included. `/home/x`, `/ x` and `/` stay plain text. |
 | 4 | `/start` and `/help`: clear the menu mark, then straight to work: the current item (or the first open one) as a card with the bar under it; nothing open: the bar alone. |
-| 5 | `/todo`: the bar at the bottom becomes page 1 of the list (row 27). |
+| 5 | `/inbox` (or `/todo`): the bar at the bottom becomes page 1 of the 📥 Inbox (row 27). |
 | 6 | `/postponed`: the bar becomes page 1 of the postponed table (row 31). |
 | 7 | `/new`: the ➕ prompt; the File/Cancel bar after the first part (row 43). |
-| 55 | `/working`: the bar at the bottom becomes page 1 of the 🛠 Working table (row 56). |
+| 55 | `/overview` (or `/working`): the bar at the bottom becomes page 1 of the 📊 Overview table (row 56). |
 | 8 | `/next`, `/prev`: as ▶ Next / ◀ Prev; `/skip` as a reply to a card skips that card, else the current one. |
 | 9 | `/stats`: `📋 N open · ✅ M answered today` and, with an open item, `\n⏳ oldest: #n (age)`. |
 | 10 | `/search <words>`: results in a fresh bar; no words: `Usage: /search words to find`. |
@@ -52,20 +52,20 @@ Names used below:
 
 | # | Behaviour |
 |---|---|
-| 21 | Bar: `<p>✨ Inbox empty</p>` when nothing is open, `<p>N open</p>` when no card is shown; row `➕ New ticket` `🛠 Working`; row `◀ Prev`, `✅ OK` + `⏭ Skip` (only under an open item), `📋 List`, `▶ Next` (only when something is open), all centred; sent as a reply to the current card; the previous bar is deleted. |
+| 21 | Bar: `<p>✨ Inbox empty</p>` when nothing is open, `<p>N open</p>` when no card is shown; row `➕ New ticket` `📊 Overview`; row `◀ Prev`, `✅ OK` + `⏭ Skip` (only under an open item), `📥 Inbox`, `▶ Next` (only when something is open), all centred; sent as a reply to the current card; the previous bar is deleted. |
 | 22 | Showing an item: its card (details open) with a forced reply, placeholder `Your test result…` (Test), `Where the sample is…` (Sample), else `Your answer…`, then the bar. |
 | 23 | ▶ Next: sends what was typed, shows the next open item (work order: skipped last, then oldest; wraps); none: bar + `✨ Inbox empty`. |
 | 24 | ◀ Prev: back through the last 30 shown items (skipped ones too); else `Nothing before this one`. |
 | 25 | ⏭ Skip: something typed: sent, `📨 #n sent`; else the item goes last, `⏭ #n moved to the end`; `#n isn't open`; `Nothing to skip`. |
 | 26 | ✅ OK: records `OK` (typed text + `\n\nOK`), the card says answered, the next item shows; on a note only the note changes (its OK goes); `✅ #n OK`, `#n isn't open`, `Nothing to OK here`. |
-| 27 | 📋 List (same message): `<p><b>N open · M answered today</b></p>` + table `# Kind Waiting Title` (title cut to 40) with a blue `Open` per row, 8 per page; row `◀ k/N ▶` (wraps, the counter is a disabled button) `🔎 Search` `« Back`; empty: `✨ Inbox empty`. |
+| 27 | 📥 Inbox (same message): `<p><b>N open · M answered today</b></p>` + table `# Kind Waiting Title` (title cut to 40) with a blue `Open` per row, 8 per page; row `◀ k/N ▶` (wraps, the counter is a disabled button) `🔎 Search` `« Back`; empty: `✨ Inbox empty`. |
 | 28 | `Open` shows that item's card and the bar; « Back turns the message back into the bar. |
 | 29 | 🔎 Search: forced-reply prompt `<p>🔎 Search</p>` (`Words to find…`); a reply to it or to the results searches; results replace the bar: `<p>🔎 <b>q</b> · N found</p>` + the list's table + the snippets as a one-column table, `<td><b>#n</b> … <b>word</b> …</td>`; `No open item matches <b>q</b>`; no words: `🔎 Type a few words to find.` |
 | 30 | Search rules: every word must start a word of the title or card text, case and Latin accents ignored, `#n`/`n` the number, `"quoted"` or dotted words adjacent; title matches first, then more matches, then inbox order. |
 | 31 | `/postponed` table: `<p><b>💤 N postponed</b></p>`, `Nothing postponed`, paging `P:`, no Search; `Open` sends just the card (details open, no bar); a reply to it is the whole answer; `#n isn't postponed any more`. |
 | 32 | Typing `977` or `#977` (or `alias#977`) opens that item (open or answered); else `#977: Not in your inbox`. |
 | 33 | Buttons of older card layouts still do something: they open the card (`a:n:*`, `c:n`) or the list (`i:p`). |
-| 56 | 🛠 Working (same message, `W:p`), read-only: every ticket an agent claims, oldest claim first, from the claims and the open tickets already read (no tracker call per row): `<p><b>🛠 N being worked on</b></p>` + table `# State Agent For Title` (`For` = time since the claim, title cut to 40, `alias#n` with several repositories) with an `Open` link to the issue per row, 8 per page; row `◀ k/N ▶` `« Back`; nothing claimed: `<p>💤 Nothing is being worked on</p>` + `« Back`. A press on an old page shows the current data. |
+| 56 | 📊 Overview (same message, `W:p`), read-only: every open ticket and where it is, from the claims, the inbox and the open tickets already read (no tracker call per row): `<p><b>📊 N open tickets</b></p>` + table `# State Who For Title` (`Who`: the claiming agent; unclaimed, the role whose queue or hold it is in, `board` for needs triage, board review and a ticket with two state labels; `you` for tickets waiting on the owner (an open inbox item, or a state no role takes); `postponed` for postponed ones. `For` = time since the claim, else empty; title cut to 40, `alias#n` with several repositories) with an `Open` link to the issue per row, 8 per page. Order: claimed (oldest claim first), the board's, other queues (by role), the owner's, postponed; by number within each. Row `◀ k/N ▶` `« Back`; nothing open: `<p>✨ Nothing open</p>` + `« Back`. A press on an old page shows the current data. |
 
 ## Answers
 

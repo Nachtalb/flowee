@@ -50,7 +50,7 @@ describe("one person", () => {
     const card = c.c.replyTarget();
     expect(card?.reply).toBe("Your answer…");
     expect(plainText(card?.view)).toContain("Blue or green?");
-    expect(c.c.bar() && c.c.buttons(c.c.bar()!).map((b) => b.label)).toEqual(["➕ New ticket", "🛠 Working", "◀ Prev", "✅ OK", "⏭ Skip", "📋 List", "▶ Next"]);
+    expect(c.c.bar() && c.c.buttons(c.c.bar()!).map((b) => b.label)).toEqual(["➕ New ticket", "📊 Overview", "◀ Prev", "✅ OK", "⏭ Skip", "📥 Inbox", "▶ Next"]);
     await c.type("Green.");
     expect(c.c.said().at(-1)).toMatchObject({ by: "Ann", said: "Green.", reaction: "✍" });
     await c.press("▶ Next");
@@ -96,7 +96,7 @@ describe("one person", () => {
     expect(f.desk.issues.get(1)?.comments.at(-1)?.body).toBe("Ann: Works.\n\n![shot.png](https://paste.example/shot.png)");
   });
 
-  it("New ticket: text then 📨 File ticket files it; /todo lists the open items", async () => {
+  it("New ticket: text then 📨 File ticket files it; /inbox lists the open items", async () => {
     const c = new Scripted("tui-ann", "desk");
     await c.press("➕ New ticket").catch(async () => {
       await c.type("/start");
@@ -107,7 +107,7 @@ describe("one person", () => {
     await c.press("📨 File ticket");
     expect([...f.desk.issues.values()].map((i) => i.title)).toContain("Dark mode please");
     await escalate(f.desk, "t", 7);
-    await c.type("/todo");
+    await c.type("/inbox");
     expect(c.c.focus() && plainText(c.c.focus()!.view)).toContain("Ticket 7");
   });
 });

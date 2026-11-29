@@ -6,7 +6,7 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { createHash } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Content, Item } from "../src/envoy/render";
-import { btn, card, details, facts, heading, list, nav, newBar, okRow, option, options, panel, paragraphs, postponed, question, results, row, text, warning, working } from "../src/envoy/render";
+import { btn, card, details, facts, heading, list, nav, newBar, okRow, option, options, panel, paragraphs, overview, postponed, question, results, row, text, warning } from "../src/envoy/render";
 import type { View } from "../src/ports/chat";
 import type { Instance } from "../src/runtime/cloudflare/worker";
 import worker from "../src/index";
@@ -52,7 +52,7 @@ const BLOCKS: [string, View][] = [
   ["list empty", list([], "0 open · 0 answered today", 0, 1, NOW)],
   ["postponed", postponed([N], 1, 0, 1, NOW)],
   ["postponed empty", postponed([], 0, 0, 1, NOW)],
-  ["working empty", working([], 0, 0, 1, NOW)],
+  ["overview empty", overview([], 0, 0, 1, NOW)],
   ["results", results([{ item: Q, snippet: "… <b>Blue</b> or green" }, { item: D }], 2, "blue", 0, 1, NOW)],
   ["results none", results([], 0, "zebra", 0, 1, NOW)],
   ["panel", panel([Q, T, D], 1, 2, NOW)],
@@ -83,8 +83,8 @@ beforeAll(async () => {
   await call("board", "escalate", { n: 2, comment: CARD_TEST }, undefined, "t");
   const c = new Scripted("tui-ann", "desk");
   await c.sync({ text: { text: "/start" } });
-  for (const t of ["/todo", "/postponed", "/search blue", "/stats"]) await c.sync({ text: { text: t } });
-  await c.press("📋 List").catch(() => undefined);
+  for (const t of ["/inbox", "/postponed", "/search blue", "/stats"]) await c.sync({ text: { text: t } });
+  await c.press("📥 Inbox").catch(() => undefined);
   await c.press("« Back").catch(() => undefined);
   await c.sync({ text: { text: "/new" } });
   await c.type("Dark mode please");
@@ -137,11 +137,11 @@ function draw(view: View, w: number, h: number) {
 describe("every view in the terminal", () => {
   it("walks produced the screens of the envoy, the wizard and the menu", () => {
     const all = walked.map(([, v]) => JSON.stringify(v)).join("\n");
-    for (const s of ["Question:", "📋 List", "New workspace", "Step 1 of", "Last check", "Your workspaces", "Who can use this workspace", "New project key", "holds nothing", "Import"]) expect(all, s).toContain(s);
+    for (const s of ["Question:", "📥 Inbox", "New workspace", "Step 1 of", "Last check", "Your workspaces", "Who can use this workspace", "New project key", "holds nothing", "Import"]) expect(all, s).toContain(s);
   });
 
   it("an empty list in the bar shows its sentence in the pane and « Back on the bar", () => {
-    for (const [view, text] of [[postponed([], 0, 0, 1, NOW), "Nothing postponed"], [working([], 0, 0, 1, NOW), "💤 Nothing is being worked on"]] as const) {
+    for (const [view, text] of [[postponed([], 0, 0, 1, NOW), "Nothing postponed"], [overview([], 0, 0, 1, NOW), "✨ Nothing open"]] as const) {
       const { sc, where, alsoBar } = draw(view, 80, 24);
       expect([where, alsoBar]).toEqual(["pane", true]);
       expect(sc.text()).toContain(text);

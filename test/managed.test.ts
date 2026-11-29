@@ -1733,7 +1733,7 @@ describe("the instance bot's profile", () => {
     expect(menus("200")).toEqual([]);
     await sharedSetup(100);
     await dm(100, "/workspaces");
-    expect(menus("100").at(-1)).toEqual(["start", "todo", "postponed", "new", "working", "setup", "workspaces"]);
+    expect(menus("100").at(-1)).toEqual(["start", "inbox", "postponed", "new", "overview", "setup", "workspaces"]);
     expect(menus("100").flat()).not.toContain("import");
   });
 
