@@ -71,6 +71,37 @@ mode (`agents.secrets: "per-agent"`) enforces it: `POST /v1/agents` answers the 
 agent signs in with that secret, and the project key only manages agents; the price is one secret file per agent to
 hand out and keep.
 
+## Rights
+
+Who may call what (`test/permissions-api.test.ts` walks every cell). Read: `GET /v1/roles`, `/v1/agents`,
+`/v1/agents/<name>`, `/v1/sync`, `/v1/board`. Manage: `POST /v1/agents`, `PATCH` and `DELETE /v1/agents/<name>`.
+Own commands: those `GET /v1/roles` lists for the agent's role (`whoami`, `queue`, `show`, `next`, `heartbeat`
+among them); other commands: the rest of the flow's. ✓: allowed; the role comes from the agent's record.
+
+| Token (`agents.secrets`) | `X-Flowee-Agent` | Read | Manage | Own commands | Other commands |
+|---|---|---|---|---|---|
+| none, unknown, another workspace's, a removed agent's secret | any | `401 unauthorized` | `401 unauthorized` | `401 unauthorized` | `401 unauthorized` |
+| project key (`project`) | none | ✓ | ✓ | `400 no_agent`; `whoami` answers `key: "project"` | `400 no_agent` |
+| project key (`project`) | an agent (created, or the document's) | ✓ | ✓ | ✓ as that agent | `403 wrong_role` |
+| project key (`project`) | a paused agent | ✓ | ✓ | `409 agent_paused` | `409 agent_paused` |
+| project key (`project`) | unknown, removed, a renamed agent's old name | ✓ | ✓ | `403 unknown_agent` | `403 unknown_agent` |
+| project key (`per-agent`) | none | ✓ | ✓ | `403 per_agent`; `whoami` answers `key: "project"` | `403 per_agent` |
+| project key (`per-agent`) | any | ✓ | ✓ | `403 per_agent` | `403 per_agent` |
+| an agent's own secret (strict, or the document's `roles`) | ignored: the secret names the agent | ✓ | `403 project_key` | ✓ | `403 wrong_role` |
+| a paused agent's own secret | ignored | ✓ | `403 project_key` | `409 agent_paused` | `409 agent_paused` |
+
+- A refusal changes nothing: no ticket, label, comment, claim or agent (`seen` included), no tracker call, and it
+  renews no lease. Refusals of the token or the agent are not kept for `Idempotency-Key`; `wrong_role` and
+  `project_key` are, like every answer under 500.
+- `answer` is the owner role's: an agent of the role `owner` relays the owner's words through the API (the chat is the
+  owner's own path); every other role gets `403 wrong_role`.
+- A paused agent's claims stay its own and are not renewed: after `leaseHours` the reaper hands them back as any
+  lapsed claim. A renamed agent's claims and hand-overs follow the new name. A removed agent's name stays taken
+  (`409 name_taken`, `'dev1' is still handing back its tickets; try again in a minute.`) until the reaper has
+  handed its tickets back, so a new agent of that name never inherits them.
+- A command the workspace's flow lacks answers `404 not_found` after the token check. `GET /w/<id>/config` (managed
+  mode) takes the project key or a document agent's secret of that workspace.
+
 ## Endpoints (trunk)
 
 | Method + path | Body | Response (besides `ok`) |
