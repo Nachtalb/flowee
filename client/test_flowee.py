@@ -184,6 +184,24 @@ class Remote(unittest.TestCase):
             ("POST", "/w/acme/v1/file", {"title": "B", "body": "b", "repo": "lib"}),
         ])
 
+    def test_help_and_unknown_flags_never_reach_the_api(self):
+        for c in ("whoami", "queue", "show", "next", "heartbeat", "release", "file", "handoff", "pass", "fail", "stuck",
+                  "triage", "spec", "sendback", "rework", "retest", "escalate", "approve", "drop", "postpone", "resume",
+                  "answer", "found", "unobtainable", "needsamples", "checked", "merge", "branch", "pr", "checks",
+                  "roles", "agents", "gates", "commit", "push", "busy", "version", "update"):
+            for argv in ((c, "--help"), (c, "4", "-h"), (c, "4", "--help")):
+                rc, out, _ = call(*argv)
+                self.assertEqual((rc, out.splitlines()[0]), (0, flowee.__doc__.splitlines()[0]), argv)
+        rc, _, err = call("approve", "30", "--force")
+        self.assertEqual((rc, err), (2, "refused: unknown_flag: approve takes no --force; see `flowee.py --help`, and put a value starting with - after --"))
+        self.assertEqual(call("pass", "3", "--samples")[0], 2)
+        self.assertEqual(self.s.got, [])
+        call("triage", "3", "--samples", "--", "-odd.bin", stdin="go")
+        call("file", "--", "-1", "is", "odd", stdin="b")
+        call("spec", "3", "--title", "-x", stdin="b")
+        self.assertEqual([g["body"] for g in self.s.got], [{"n": 3, "comment": "go", "paths": ["-odd.bin"], "samples": True},
+                                                          {"title": "-1 is odd", "body": "b"}, {"n": 3, "body": "b", "title": "-x"}])
+
     def test_pass_needs_green_gates_on_a_clean_head(self):
         flowee.git = lambda *a, **k: "b" * 40
         flowee.last_gates = lambda: {"ok": True, "clean": True, "sha": "a" * 40}
@@ -471,6 +489,7 @@ class GitSteps(unittest.TestCase):
             self.assertEqual(call("branch", "5")[:2], (0, "flowee/5"))  # the existing local branch again
         finally:
             s.srv.shutdown()
+            s.srv.server_close()
 
     def test_push_refuses_a_commit_without_ticket(self):
         os.chdir(self.d / "b")

@@ -51,3 +51,4 @@ local refusal (the client itself) has no code.
 | `this workspace's flow has no pull requests: work on the main branch` | no `branch`/`pr`/`checks` here |
 | `switch to flowee/12 first: flowee.py branch 12` | `branch N`, then `pr N` |
 | `no [[gates]] in .flowee.toml` | the project has not set gates; tell the board |
+| `unknown_flag: approve takes no --force …` | nothing was sent; drop the flag (`--help` lists each command's), or put a path or title starting with `-` after `--` |

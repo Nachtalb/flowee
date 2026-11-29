@@ -38,6 +38,7 @@ Configuration: .flowee.toml in the repository root (FLOWEE_CONFIG names another 
   url, workspace, key_file (the project key), agent (this clone's agent name), main_branch, commit_types,
   ticket_suffix, busy_hours, git_config, [[gates]]; secret_file (+ instance): an agent with its own secret instead
 Environment wins over the file: FLOWEE_URL, FLOWEE_WORKSPACE, FLOWEE_AS (the agent), FLOWEE_TOKEN (key or secret).
+`-h`/`--help` anywhere prints this; an unknown flag is refused; a value starting with - goes after `--`.
 Exit: 0 ok, 2 refused, 1 failure, 3 `next` found nothing.
 """
 import hashlib, json, os, re, subprocess, sys, tempfile, time, tomllib, urllib.error, urllib.parse, urllib.request, uuid
@@ -45,6 +46,8 @@ from pathlib import Path
 from typing import Any
 
 VERSION = "0.1.0"
+FLAGS = {"pass": ("--owner-check",), "triage": ("--samples",), "spec": ("--title",), "file": ("--repo",),
+         "roles": ("--json",), "agents": ("--json",)}
 TYPES = ["feat", "fix", "docs", "test", "refactor", "perf", "build", "chore", "style"]
 
 
@@ -543,6 +546,14 @@ def main(argv):
         print(VERSION)
         return 0
     c, rest = argv[0], argv[1:]
+    head, tail = (rest[:rest.index("--")], rest[rest.index("--") + 1:]) if "--" in rest else (rest, [])
+    if "-h" in head or "--help" in head:
+        print(__doc__)
+        return 0
+    for i, x in enumerate(head):
+        if x.startswith("-") and x not in FLAGS.get(c, ()) and not (i and head[i - 1] in ("--title", "--repo")):
+            raise Refused(f"unknown_flag: {c} takes no {x}; see `flowee.py --help`, and put a value starting with - after --")
+    rest = head + tail
     num = lambda: ref(rest[0])
     if c == "gates":
         return cmd_gates()
