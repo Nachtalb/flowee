@@ -441,9 +441,50 @@
           },
           {
             "type": "object",
+            "description": "A shipped extension with options.",
+            "additionalProperties": false,
             "required": [
               "name"
             ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^builtin:[a-z0-9-]+$",
+                "description": "The shipped extension, e.g. builtin:samples."
+              },
+              "options": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "root": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Sample paths must start with this.",
+                    "default": ""
+                  },
+                  "notNeededLabel": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Tickets with this label need no sample.",
+                    "default": "not file related"
+                  }
+                },
+                "description": "Its options (builtin:samples: root, notNeededLabel)."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^(?!builtin:)",
+                "description": "Unique in the workspace; never starts with builtin:."
+              }
+            },
             "description": "An inline extension: name, states, on, replace, remove, roles, grant, inputs, commands, ticks, cards."
           }
         ]

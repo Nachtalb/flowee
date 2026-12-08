@@ -14,8 +14,15 @@ export const FLOW = { chart: flowChart as unknown as Chart, options: flowOptions
 /** Extensions shipped with Flowee, named `builtin:<name>` in a document (flows/extensions/). */
 export const BUILTIN: Record<string, Extension> = { samples: samples as unknown as Extension };
 
-/** An extension in a workspace document: inline, or a shipped one by name. */
-export type ExtensionRef = Extension | `builtin:${string}`;
+/** An extension in a workspace document: inline, or a shipped one by name, alone or with its options. */
+export type ExtensionRef = Extension | `builtin:${string}` | { name: `builtin:${string}`; options?: Partial<SamplesOptions> };
+
+/** The shipped extension an entry names, without `builtin:`, and its options; undefined for an inline extension. */
+export function shipped(e: ExtensionRef): { name: string; options?: Partial<SamplesOptions> } | undefined {
+  if (typeof e === "string") return { name: e.replace(/^builtin:/, "") };
+  if (typeof e?.name !== "string" || !e.name.startsWith("builtin:")) return undefined;
+  return { name: e.name.slice(8), options: (e as { options?: Partial<SamplesOptions> }).options };
+}
 
 /**
  * Named starting points. Both load the one chart; `start` is the switches a new document starts with (the wizard,
@@ -39,7 +46,11 @@ type FlowDoc = { flow: { preset: string } | { chart: Chart; options: FlowOptions
  */
 export function extensionsOf(d: FlowDoc): Extension[] {
   // an unknown shipped name is the validator's to report; it adds nothing
-  const out = (d.extensions ?? []).flatMap((e) => (typeof e === "string" ? (BUILTIN[e.replace(/^builtin:/, "")] ?? []) : [e]));
+  const out = (d.extensions ?? []).flatMap((e) => {
+    const s = shipped(e);
+    if (!s) return [e as Extension];
+    return s.name === "samples" && s.options ? samplesWith(s.options) : (BUILTIN[s.name] ?? []);
+  });
   const s = d.features?.samples;
   // an inline chart reads `samples` as a switch of its own tags; a preset gets the extension
   if (s && "preset" in d.flow && !out.some((e) => e.name === "samples")) out.push(samplesWith(s === true ? {} : s));

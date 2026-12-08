@@ -18,6 +18,12 @@ const feature = (description: string, properties: S): S => ({
   ],
 });
 
+/** The options of `builtin:samples`: of an `extensions` entry naming it, and of the former switch. */
+export const SAMPLES_OPTIONS: S = {
+  root: str("Sample paths must start with this.", { default: "" }),
+  notNeededLabel: str("Tickets with this label need no sample.", { default: "not file related" }),
+};
+
 export const FEATURES_SCHEMA: S = {
   type: "object",
   additionalProperties: false,
@@ -40,10 +46,7 @@ export const FEATURES_SCHEMA: S = {
       versionLine: bool("Test cards say `📦 In <version> or later`.", true),
       prerelease: bool("A non-draft prerelease counts as a published release (source release).", false),
     }),
-    samples: feature("The former samples switch: the workspace gets the builtin:samples extension with these options (docs/flows.md, Extending the flow).", {
-      root: str("Sample paths must start with this.", { default: "" }),
-      notNeededLabel: str("Tickets with this label need no sample.", { default: "not file related" }),
-    }),
+    samples: feature("The former samples switch: the workspace gets the builtin:samples extension with these options (docs/flows.md, Extending the flow).", SAMPLES_OPTIONS),
     uiReview: feature("A pass whose diff changes the UI goes to board review with an owner card.", {
       paths: strs("Globs: a change under one of them is a UI change."),
       addedFiles: strs("Globs: a file added under one of them is a UI change."),

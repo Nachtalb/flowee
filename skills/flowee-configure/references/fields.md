@@ -14,7 +14,11 @@ is missing here. A **secret name** matches `^[A-Z][A-Z0-9_]*$` and names a Worke
 | `flow.preset` | `"trunk"`, `"pr-release"` | | A named starting point; both load the one chart, whose parts switch with `features` only (`features.md`): `trunk` starts as Single branch, `pr-release` as Feature branches with Versioning. |
 | `flow.chart`, `flow.options` | object | | An inline flow; validated by the same loader as presets. |
 | `features` | object | `{}` | Feature switches of the flow, each off unless given; see `features.md`. |
-| `extensions` | array | `[]` | Flow extensions merged into the chart in order: an inline extension document (`{"name": "security-review", "states": {…}, "on": {…}, …}`) or a shipped one by name (`"builtin:samples"`); see `statecharts.md`, "Extensions". The workspace stays one self-contained document. |
+| `extensions` | array | `[]` | Flow extensions merged into the chart in order: an inline extension document (`{"name": "security-review", "states": {…}, "on": {…}, …}`) a shipped one by name (`"builtin:samples"`), or a shipped one with its options (`{"name": "builtin:samples", "options": {"root": "Samples/", "notNeededLabel": "no sample"}}`: an object whose `name` starts with `builtin:` takes only `name` and `options`; the options of `builtin:samples` are `root`, default `""`, and `notNeededLabel`, default `not file related`); see `statecharts.md`, "Extensions". The workspace stays one self-contained document. |
+| `extensions[].name` | string | | Of an object entry: the extension's name, unique in the workspace. Starting with `builtin:` it names a shipped extension, and the entry takes only `name` and `options`. |
+| `extensions[].options` | object | `{}` | The options of the shipped extension `name` names; unknown keys are refused. `builtin:samples` has the two below. |
+| `extensions[].options.root` | string | `""` | `builtin:samples`: sample paths must start with this (e.g. `Samples/`). |
+| `extensions[].options.notNeededLabel` | string | `not file related` | `builtin:samples`: a ticket with this label needs no sample to become `ready`. |
 | `tracker` | object | required | The tracker that keeps the record. |
 | `tracker.type` | `"github"`, `"gitlab"` | `"github"` | The tracker of every repository that names none (docs/gitlab.md for GitLab). |
 | `tracker.repos` | array, ≥ 1, of paths or `{repo, alias?, token?, mainBranch?, type?, api?}` | required | The repositories. With several, a ticket is `alias#n` (see below). |

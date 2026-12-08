@@ -677,6 +677,32 @@ describe("the setup wizard: one living message", () => {
     expect((await api(key, "/v1/roles")).body.roles.map((r: { name: string }) => r.name)).toEqual(["board", "developer", "tester", "owner"]);
   });
 
+  it("a shipped extension named with options is shown by its name and removed in the menu", async () => {
+    const doc = {
+      flowee: 1,
+      id: "pics",
+      flow: { preset: "trunk" },
+      extensions: [{ name: "builtin:samples", options: { root: "Samples/" } }],
+      tracker: { repos: ["acme/pics"], token: "PICS_TOKEN" },
+      roles: [
+        { instance: "board", role: "board", secret: "PICS_BOARD" },
+        { instance: "owner", role: "owner", secret: "PICS_OWNER" },
+      ],
+      owners: [{ chat: "100" }],
+    };
+    expect((await admin("PUT", "/admin/workspaces/pics", doc)).status).toBe(200);
+    await dm(100, "/workspaces");
+    await tap(100, "m:ws:pics");
+    expect(screen()).toContain(FACT("🧩 Custom steps", "<code>samples</code>", CB("✏️ Change", "m:edit:pics:ext")));
+    await tap(100, "m:edit:pics:ext");
+    expect(screen()).toContain(OPT("🧩 samples", "A shipped extension.", CB("✖ Remove", "w:remove:0")));
+    await tap(100, "w:remove:0");
+    await tap(100, "w:apply");
+    await tap(100, "w:next");
+    await tap(100, "w:confirm");
+    expect((await admin("GET", "/admin/workspaces/pics")).body.workspace.extensions).toBeUndefined();
+  });
+
   it("a workspace with an extension keeps its extension and the extension's agents through a wizard edit", async () => {
     const doc = {
       flowee: 1,

@@ -4,8 +4,8 @@ import { flowProblems } from "../core/chart";
 import { ACTIONS } from "../core/actions";
 import { GUARDS } from "../core/guards";
 import type { InstanceDoc, WorkspaceDoc } from "./document";
-import { FEATURES_SCHEMA, featureProblems } from "./features";
-import { BUILTIN, extensionsOf, flowOf, PRESETS, rawFlow } from "./presets";
+import { FEATURES_SCHEMA, featureProblems, SAMPLES_OPTIONS } from "./features";
+import { BUILTIN, type ExtensionRef, extensionsOf, flowOf, PRESETS, rawFlow, shipped } from "./presets";
 import { TRACKER_KINDS, TRACKER_TYPES, type TrackerKind } from "./trackers";
 
 type S = Record<string, unknown>;
@@ -84,7 +84,20 @@ export const SCHEMA: S = {
           description: "An extension: inline, or a shipped one by name.",
           oneOf: [
             { type: "string", pattern: "^builtin:[a-z0-9-]+$", description: "A shipped extension (flows/extensions/<name>.json), e.g. builtin:samples." },
-            { type: "object", required: ["name"], description: "An inline extension: name, states, on, replace, remove, roles, grant, inputs, commands, ticks, cards." },
+            obj(
+              {
+                name: { type: "string", pattern: "^builtin:[a-z0-9-]+$", description: "The shipped extension, e.g. builtin:samples." },
+                options: { type: "object", additionalProperties: false, properties: SAMPLES_OPTIONS, description: "Its options (builtin:samples: root, notNeededLabel)." },
+              },
+              ["name"],
+              "A shipped extension with options.",
+            ),
+            {
+              type: "object",
+              required: ["name"],
+              properties: { name: { type: "string", pattern: "^(?!builtin:)", description: "Unique in the workspace; never starts with builtin:." } },
+              description: "An inline extension: name, states, on, replace, remove, roles, grant, inputs, commands, ticks, cards.",
+            },
           ],
         },
       },
@@ -309,12 +322,18 @@ export function check(schema: S, v: unknown, path = "$"): string[] {
   return out;
 }
 
+/** The `builtin:<name>` an entry names that Flowee does not ship. */
+const notShipped = (e: ExtensionRef) => {
+  const s = shipped(e);
+  return s && !BUILTIN[s.name] ? `builtin:${s.name}` : undefined;
+};
+
 /** Problems of extensions merged into the built-in chart, one sentence each with its JSON path (none: usable). */
 export function extensionProblems(extensions: WorkspaceDoc["extensions"], features: WorkspaceDoc["features"] = {}): string[] {
   const d = { flow: { preset: "trunk" }, extensions, features } as WorkspaceDoc;
-  const shipped = (extensions ?? []).flatMap((e, i) => (typeof e === "string" && !BUILTIN[e.replace(/^builtin:/, "")] ? [`$.extensions[${i}]: Flowee ships no extension '${e}'.`] : []));
+  const unknown = (extensions ?? []).flatMap((e, i) => (notShipped(e) ? [`$.extensions[${i}]: Flowee ships no extension '${notShipped(e)}'.`] : []));
   const raw = rawFlow(d);
-  if (shipped.length || raw.problems.length) return [...shipped, ...raw.problems];
+  if (unknown.length || raw.problems.length) return [...unknown, ...raw.problems];
   const f = flowOf(d);
   return flowProblems(f.chart, f.options, Object.keys(GUARDS), Object.keys(ACTIONS)).map((x) => `${pathOf(d, x)}: ${x}`);
 }
@@ -334,7 +353,7 @@ export function validate(doc: unknown): string[] {
   const d = doc as WorkspaceDoc;
   const raw = rawFlow(d);
   (d.extensions ?? []).forEach((e, i) => {
-    if (typeof e === "string" && !BUILTIN[e.replace(/^builtin:/, "")]) errs.push(`$.extensions[${i}]: Flowee ships no extension '${e}'; it ships ${Object.keys(BUILTIN).map((x) => `builtin:${x}`).join(", ")}.`);
+    if (notShipped(e)) errs.push(`$.extensions[${i}]: Flowee ships no extension '${notShipped(e)}'; it ships ${Object.keys(BUILTIN).map((x) => `builtin:${x}`).join(", ")}.`);
   });
   if (errs.length || raw.problems.length) return [...errs, ...raw.problems];
   const flow = flowOf(d);

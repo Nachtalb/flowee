@@ -48,7 +48,7 @@ export interface Draft {
   branching?: "single" | "feature";
   /** The other switches: versioning (`releases`) and the more options. */
   features: Record<string, boolean>;
-  /** Flow extensions of the workspace (inline or `builtin:<name>`), in order. */
+  /** Flow extensions of the workspace (inline or `builtin:<name>`, alone or with options), in order. */
   extensions?: ExtensionRef[];
   /** The values an option asked for (its follow-up screen), by option; kept when it is switched off. */
   inputs?: Record<string, Record<string, unknown>>;
@@ -168,7 +168,7 @@ export interface WizardHost {
 
 const b = (label: string, data: string) => btn(label, `w:${data}`);
 /** An extension's name on the screens. */
-export const extName = (e: ExtensionRef | undefined) => (typeof e === "string" ? e.replace(/^builtin:/, "") : String((e as { name?: unknown } | undefined)?.name ?? "unnamed"));
+export const extName = (e: ExtensionRef | undefined) => String((typeof e === "string" ? e : (e as { name?: unknown } | undefined)?.name) ?? "unnamed").replace(/^builtin:/, "");
 /** The aliases of several repositories: each its name, two with the same name told apart by their owner. */
 export function aliasesOf(repos: string[]): string[] {
   const plain = repos.map(aliasOf);
@@ -840,7 +840,7 @@ export class Wizard {
         ...(exts.length ? [] : [text("None added yet.")]),
       ],
       rows: [
-        ...(exts.length ? [options(...exts.map((e, i) => option(`🧩 ${esc(extName(e))}`, esc((typeof e === "object" && e.description) || "A shipped extension."), b("✖ Remove", `remove:${i}`))))] : []),
+        ...(exts.length ? [options(...exts.map((e, i) => option(`🧩 ${esc(extName(e))}`, esc((typeof e === "object" && "description" in e && e.description) || "A shipped extension."), b("✖ Remove", `remove:${i}`))))] : []),
         row(...(s.history.length ? [b("◀ Back", "back")] : []), b("✅ Apply", "apply"), b("✖ Cancel", "cancel")),
       ],
     };

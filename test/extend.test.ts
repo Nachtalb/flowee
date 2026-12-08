@@ -87,6 +87,29 @@ describe("flow extensions", () => {
     // the base chart knows no sampler at all
     expect(JSON.stringify(FLOW)).not.toMatch(/sampl/);
   });
+
+  it("a shipped extension is named with options: builtin:samples takes the former switch's root and notNeededLabel", () => {
+    const o = { root: "Samples/", notNeededLabel: "no sample" };
+    const named = (options?: object, more: object = {}) => ({ name: "builtin:samples", ...(options ? { options } : {}), ...more });
+    const withOptions = flowOf(doc([named(o)]));
+    expect(withOptions).toEqual(flowOf(doc([], { samples: o })));
+    expect(JSON.stringify(withOptions.chart)).toContain('"root":"Samples/","unlessLabel":"no sample"');
+    const plain = flowOf(doc(["builtin:samples"]));
+    expect(flowOf(doc([named()]))).toEqual(plain);
+    expect(flowOf(doc([named({})]))).toEqual(plain);
+    expect(validate(doc([named(o)]))).toEqual([]);
+    expect(validate(doc([named()]))).toEqual([]);
+    expect(validate(doc([named({ rot: "x" })]))).toEqual(["$.extensions[0].options.rot: is not a known field."]);
+    expect(validate(doc([named({ root: 1 })]))).toEqual(["$.extensions[0].options.root: must be a string."]);
+    expect(validate(doc([named(o, { states: {} })]))).toEqual(["$.extensions[0].states: is not a known field."]);
+    expect(validate(doc([{ name: "builtin:nope" }]))).toEqual(["$.extensions[0]: Flowee ships no extension 'builtin:nope'; it ships builtin:samples."]);
+    // with the former switch too, the entry's options win and no second samples extension is added
+    const both = doc([named(o)], { samples: { root: "Other/" } });
+    expect(validate(both)).toEqual([]);
+    expect(flowOf(both)).toEqual(withOptions);
+    // an inline extension is untouched
+    expect(validate(doc([SEC]))).toEqual([]);
+  });
 });
 
 describe("the wizard's repository aliases", () => {

@@ -173,7 +173,7 @@ ticks and card kinds to the one chart, or `replace`s / `remove`s a named base tr
 `name`, `states`, `on` (appended after the base's), `replace` (the base must have that event), `remove`, `roles`,
 `grant` (open `next`, `heartbeat`, `release`, `queue`, `show`, `whoami` to a new role), `inputs`, `commands`,
 `ticks`, `cards` (`sample` only). Each problem is one sentence with the extension's name and JSON path. A shipped
-one is named `"builtin:samples"`. The base chart is served at `/flows/flow.json`; `bun run flow <workspace.json>
+one is named `"builtin:samples"`, or with its options `{"name": "builtin:samples", "options": {"root": "Samples/", "notNeededLabel": "no sample"}}`. The base chart is served at `/flows/flow.json`; `bun run flow <workspace.json>
 --merged` prints the merged chart. Example (a full workspace with a security review): `examples.md`, section 5b.
 
 ## Changing a flow for one workspace

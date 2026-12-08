@@ -170,7 +170,8 @@ once `inRelease` holds). Tick events need no entry in `options.commands`.
 
 A workspace's flow is the built-in chart plus zero or more **extensions**: small documents in the same XState JSON
 vocabulary that add to it. They are inline in the workspace document (`"extensions": [ {…}, "builtin:samples" ]`),
-so a workspace stays one self-contained document that exports and imports. Merged at load in order
+so a workspace stays one self-contained document that exports and imports. A shipped extension is named by a string,
+or by an object with its options (`{"name": "builtin:samples", "options": {…}}`: only `name` and `options`). Merged at load in order
 (`src/core/extend.ts`), then pruned by the feature switches like the base, then validated as one flow.
 
 ### What an extension holds
@@ -411,9 +412,13 @@ chat the options screen's 🧩 Custom steps row takes the `.json` file; the work
 `flows/extensions/samples.json` (`builtin:samples`) is the former Samples feature, moved out of the core: the
 `sampler` role, `needs samples`, `in procurement`, `samples unobtainable`, `found`, `unobtainable`,
 `needsamples`, the `Kind: sample` card, and `replace` of `triage`, `sendback` and `escalate` where sample paths
-come in (`pathsExist`). **Compatibility:** a document with a preset and `features.samples` gets this extension, its
-`root` and `notNeededLabel` written into the `pathsExist` guards (`root`, `unlessLabel`); with an inline chart,
-`features.samples` stays a switch of that chart's own `samples` tags.
+come in (`pathsExist`). Its options are `root` (sample paths must start with it, default `""`) and `notNeededLabel`
+(a ticket with this label needs no sample, default `not file related`), written into the `pathsExist` guards (`root`,
+`unlessLabel`): `{"name": "builtin:samples", "options": {"root": "Samples/", "notNeededLabel": "no sample"}}`.
+**Compatibility:** a document with a preset and `features.samples` gets this extension with the switch's `root` and
+`notNeededLabel` as those options; a samples entry in `extensions` wins over the switch. New documents use the entry
+with options instead of the switch. With an inline chart, `features.samples` stays a switch of that chart's own
+`samples` tags.
 
 ## Writing a preset
 

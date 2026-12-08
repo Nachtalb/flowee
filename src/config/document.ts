@@ -23,7 +23,7 @@ export interface WorkspaceDoc {
   flow: FlowRef;
   /** Feature switches of the flow (docs/flow-features.md). */
   features?: FeaturesDoc;
-  /** Flow extensions merged into the chart in order: inline documents or `builtin:<name>` (docs/flows.md, "Extending the flow"). */
+  /** Flow extensions merged into the chart in order: inline documents, `builtin:<name>` or `{name: "builtin:<name>", options}` (docs/flows.md, "Extending the flow"). */
   extensions?: ExtensionRef[];
   tracker: {
     /** The tracker of every repository that names none; default `github`. */
