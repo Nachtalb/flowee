@@ -110,6 +110,51 @@ How often the pre-check runs is the operator's choice. Every few minutes keeps t
 at 3, tester at 4) so they do not all hit the API at once. The board can run more often than the others: every
 other agent waits on it.
 
+## Woken instead of scheduled
+
+Polling is optional. With a `[waker]` table in `.flowee.toml`, `flowee.py` starts the agent of a role when that role
+has work: every command whose answer names `wake` (handoff, fail, stuck, triage, release, file …) creates one card per
+entry right after it succeeded, and one scheduled job runs `flowee.py sync` every minute or so for everything else (the
+owner answering in the chat, edits on the tracker, CI, a lapsed lease, a dependency closing). `hermes-kanban` is the
+first kind: each card is a [Hermes Kanban](https://hermes-agent.nousresearch.com/docs/user-guide/features/kanban) task
+the Hermes dispatcher hands to a worker in that agent's clone.
+
+```toml
+[waker]
+kind = "hermes-kanban"
+command = ["/abs/path/to/hermes"]   # absolute for scheduled jobs
+# board = "<project>"               # `hermes kanban --board …`; default: the current board
+# tenant = "flowee-{workspace}"     # the default; `sync` lists only this tenant's cards
+# max_runtime = "3h"                # keep it at most the workspace's leaseHours
+# skills = ["flowee-use"]
+# body_file = "~/.config/flowee/card.md"   # default: a fixed neutral run text
+rewake_minutes = 30
+max_rewakes = 3
+
+[waker.agents]                      # agent name -> Hermes profile (may be shared) + that agent's own clone
+board = { profile = "<project>", dir = "<path>/<project>-board" }
+dev1  = { profile = "<project>", dir = "<path>/<project>-dev1" }
+dev2  = { profile = "<project>", dir = "<path>/<project>-dev2" }
+tester = { profile = "<project>", dir = "<path>/<project>-tester" }
+```
+
+- **A card is a wake-up, not an assignment.** Its title is `Flowee <workspace> <ticket>: <role>`, its body a fixed
+  text: the worker runs one run as above, taking ONE ticket with `next` (the board too, so other board cards are not
+  left without work), `none` completes the card. Flowee alone keeps claims and leases; ticket problems are `stuck` or
+  `escalate`, never a blocked card. The ticket's text never goes into the card.
+- **Who is woken:** of the agents of that role in `[waker.agents]`, one that is not paused and has no open card, one
+  holding no claim first, then by name. An agent never gets a second open card; when all have one, `sync` makes it
+  later. Agents not listed keep polling.
+- **Once per becoming-ready:** the card's idempotency key is the server's `wake` key, so a retried command and `sync`
+  never make two. A ticket still ready whose card is done for `rewake_minutes` gets another (`:r1` …), up to
+  `max_rewakes`; then `sync` prints `waker: <ticket> not taken after <k> wakes`.
+- **A waker failure never fails the command:** one `waker:` line on stderr; `sync` catches up.
+- `flowee.py sync --dry-run` prints what it would create and works without `[waker]`. `sync` needs no agent identity
+  (the project key, or any agent's secret) and exits 2 against an instance without `GET /v1/ready`.
+
+Hermes side (set up by hand, not by Flowee): the gateway running (its dispatcher picks up the cards), and a profile per
+project or per agent as you like; one profile can serve every agent of a workspace.
+
 ## The run prompt
 
 Any agent runner works. The prompt for one run must say:

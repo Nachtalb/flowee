@@ -376,7 +376,9 @@ the ticket's branch with `branch N`, so `pass` sends its head as the build. Samp
 | owner | `answer N` (usually through the chat) |
 
 Comments and bodies come on stdin. `busy` tells whether the clone has fresh uncommitted work (younger than
-`busy_hours`), so a scheduler can skip a run while the previous one is still at work.
+`busy_hours`), so a scheduler can skip a run while the previous one is still at work. With a `[waker]` table the
+client wakes the agents a command's `wake` names, and `sync [--dry-run]` makes cards for `GET /v1/ready`
+(docs/agents/README.md, "Woken instead of scheduled").
 
 Exit codes: 0 ok, 2 refused, 1 failure, 3 `next` found nothing. `pass` sends `HEAD` as the build and refuses
 locally unless `flowee.py gates` passed on a clean `HEAD`; `commit` refuses unless the gates passed on exactly

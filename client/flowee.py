@@ -30,6 +30,13 @@ Local commands:
   push                  fetch origin + signed rebase onto the main branch, push to origin; a rejected push is retried;
                         on a ticket branch: push that branch (fast-forward only), never the main branch
   busy                  'busy' (exit 2) when uncommitted changes younger than busy_hours exist, else 'idle'
+Waking agents (optional [waker] in .flowee.toml; without it nothing is woken and agents poll `next`):
+  after a command whose answer names `wake`, one card per entry for a free agent of that role
+  sync [--dry-run]      GET /v1/ready once, then a card for every ready ticket without an open one, plus re-wakes;
+                        prints {created, existing, rewoken, gave_up}; no agent identity needed; --dry-run creates
+                        nothing and works without [waker]
+  [waker] keys: kind (hermes-kanban), command (["hermes"]), board, tenant ("flowee-{workspace}"), max_runtime,
+  skills, body_file, rewake_minutes (30), max_rewakes (3); [waker.agents] NAME = {profile, dir (its clone, absolute)}
 The instance (no secret needed):
   version               this client's and the instance's version; says when the instance serves a newer client
   update                replace this file with the instance's /client/flowee.py (checked to parse; never automatic)
@@ -45,9 +52,9 @@ import hashlib, json, os, re, subprocess, sys, tempfile, time, tomllib, urllib.e
 from pathlib import Path
 from typing import Any
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 FLAGS = {"pass": ("--owner-check",), "triage": ("--samples",), "spec": ("--title",), "file": ("--repo",),
-         "roles": ("--json",), "agents": ("--json",)}
+         "roles": ("--json",), "agents": ("--json",), "sync": ("--dry-run",)}
 TYPES = ["feat", "fix", "docs", "test", "refactor", "perf", "build", "chore", "style"]
 
 
@@ -536,6 +543,141 @@ def cmd_agents(rest):
     raise Refused(f"unknown agents command {sub}; see --help")
 
 
+# ---------- waker: start an agent of a role when that role has work ----------
+
+BODY = ("Flowee has work for this agent's role. In this directory take ONE ticket with `flowee.py next` (once) and do "
+        "one run as your role file says; `none` (exit 3) means nothing to do. Complete this card when the run ends. "
+        "Ticket problems go through Flowee (stuck, escalate); block this card only for host problems.")
+
+
+def is_open(card):
+    return card.get("status") not in ("done", "archived")
+
+
+def workspace():
+    return os.environ.get("FLOWEE_WORKSPACE") or setting("workspace", "")
+
+
+class HermesKanban:
+    """One Hermes Kanban card per wake, deduplicated by Hermes on the idempotency key."""
+
+    def __init__(self, w):
+        self.w = w
+        self.tenant = w.get("tenant", "flowee-{workspace}").format(workspace=workspace())
+
+    def hermes(self, *args):
+        board = ["--board", self.w["board"]] if self.w.get("board") else []
+        try:
+            r = subprocess.run([*self.w.get("command", ["hermes"]), "kanban", *board, *args, "--json"],
+                               capture_output=True, text=True, timeout=120)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            raise RuntimeError(f"hermes unreachable: {e}")
+        if r.returncode:
+            raise RuntimeError(f"hermes kanban {args[0]} exited {r.returncode}: {(r.stderr or r.stdout).strip()[:300]}")
+        try:
+            return json.loads(r.stdout)
+        except ValueError:
+            raise RuntimeError(f"hermes kanban {args[0]} answered no JSON")
+
+    def cards(self):
+        return [c for c in self.hermes("list", "--tenant", self.tenant) if c.get("title", "").startswith(f"Flowee {workspace()} ")]
+
+    def dir(self, name):
+        return os.path.realpath(os.path.expanduser(self.w["agents"][name]["dir"]))
+
+    def create(self, title, name, key):
+        w = self.w
+        body = ["--body-file", os.path.expanduser(w["body_file"])] if w.get("body_file") else ["--body", BODY]
+        extra = (["--max-runtime", str(w["max_runtime"])] if w.get("max_runtime") else []) + [x for s in w.get("skills", []) for x in ("--skill", s)]
+        return self.hermes("create", title, "--assignee", w["agents"][name]["profile"], "--workspace", f"dir:{self.dir(name)}",
+                           "--tenant", self.tenant, "--idempotency-key", key, *body, *extra)
+
+
+WAKERS = {"hermes-kanban": HermesKanban}
+
+
+def waker():
+    """The configured waker, None without [waker]; an unknown kind is refused."""
+    if not (w := setting("waker")):
+        return None
+    if w.get("kind") not in WAKERS:
+        raise Refused(f"unknown waker kind {w.get('kind')!r} in [waker]; known: {', '.join(WAKERS)}")
+    return WAKERS[w["kind"]](w)
+
+
+def pick(w, agents, cards, role):
+    """The agent of `role` to wake: listed in [waker.agents], not paused, no open card; one holding nothing first."""
+    busy = {os.path.realpath(c.get("workspace_path") or "") for c in cards if is_open(c)}
+    mine = w.w.get("agents", {})
+    free = sorted((a for a in agents if a["role"] == role and a["name"] in mine and not a["paused"] and w.dir(a["name"]) not in busy),
+                  key=lambda a: (bool(a["holds"]), a["name"]))
+    return free[0]["name"] if free else None
+
+
+def ensure(w, entries, agents, cards, dry=False):
+    """A card for each ready entry without an open one; a done card older than rewake_minutes gets `:r<k>`."""
+    out = {"created": [], "existing": 0, "rewoken": [], "gave_up": []}
+    if w is None:
+        out["created"] = [{"n": e["n"], "role": e["role"], "key": e["key"], "agent": None} for e in entries]
+        return out
+    known = {c["id"] for c in cards}
+    most, wait = int(w.w.get("max_rewakes", 3)), float(w.w.get("rewake_minutes", 30)) * 60
+    for e in entries:
+        title = f"Flowee {workspace()} {label(e['n'])}: {e['role']}"
+        if any(c.get("title") == title and is_open(c) for c in cards):
+            out["existing"] += 1
+            continue
+        for k in range(most + 1):
+            key = e["key"] + (f":r{k}" if k else "")
+            if not (name := pick(w, agents, cards, e["role"])):
+                break  # nobody free or configured: a later sync makes it
+            hit = {"n": e["n"], "role": e["role"], "agent": name, "key": key}
+            if dry:
+                out["rewoken" if k else "created"].append(hit)
+                cards.append({"id": key, "title": title, "status": "ready", "workspace_path": w.dir(name)})
+                break
+            card = w.create(title, name, key)
+            if card["id"] not in known:
+                known.add(card["id"])
+                cards.append(card)
+                out["rewoken" if k else "created"].append(hit | {"card": card["id"]})
+                break
+            if is_open(card) or time.time() - (card.get("completed_at") or 0) < wait:
+                out["existing"] += 1
+                break
+        else:
+            out["gave_up"].append({"n": e["n"], "role": e["role"], "wakes": most + 1})
+            print(f"waker: {label(e['n'])} not taken after {most + 1} wakes", file=sys.stderr)
+    return out
+
+
+def ready():
+    try:
+        return api("GET", "/v1/ready", project=not agent())
+    except Refused as e:
+        if str(e).startswith("not_found:"):
+            raise Refused("the instance predates GET /v1/ready: update it, or keep the agents polling")
+        raise
+
+
+def wake(entries):
+    """Cards for a command's `wake`; a failure is one stderr line and never changes the command's outcome."""
+    try:
+        if entries and (w := waker()):
+            ensure(w, entries, ready()["agents"], w.cards())
+    except Exception as e:
+        print(f"waker: {e}", file=sys.stderr)
+
+
+def cmd_sync(dry):
+    w = waker()
+    if w is None and not dry:
+        raise Refused("sync needs a [waker] table in .flowee.toml (or --dry-run)")
+    r = ready()
+    print(json.dumps(ensure(w, r["ready"], r["agents"], w.cards() if w else [], dry)))
+    return 0
+
+
 # ---------- CLI ----------
 
 def main(argv):
@@ -571,6 +713,9 @@ def main(argv):
         return cmd_agents(rest)
     if c in ("branch", "pr", "checks"):
         return {"branch": cmd_branch, "pr": cmd_pr, "checks": cmd_checks}[c](num())
+    if c == "sync":
+        return cmd_sync("--dry-run" in rest)
+    waker()  # an unknown kind is refused before anything changes
     if c in ("whoami", "queue"):
         out = api("GET", f"/v1/{c}")
     elif c == "show":
@@ -616,7 +761,8 @@ def main(argv):
     else:
         raise Refused(f"unknown command {c}; see --help")
     out.pop("ok", None)
-    print(json.dumps(out))
+    print(json.dumps(out), flush=True)
+    wake(out.get("wake"))
     return 0
 
 

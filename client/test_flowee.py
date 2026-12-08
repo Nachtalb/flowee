@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tests for client/flowee.py: the remote commands against a local stand-in server, the local commit / push /
 gates / busy steps in scratch repos only (each one's `origin` is asserted to be a scratch bare repo first)."""
-import contextlib, io, json, os, re, shutil, socket, subprocess, sys, tempfile, threading, unittest
+import contextlib, io, json, os, re, shutil, socket, subprocess, sys, tempfile, threading, time, unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -188,7 +188,7 @@ class Remote(unittest.TestCase):
         for c in ("whoami", "queue", "show", "next", "heartbeat", "release", "file", "handoff", "pass", "fail", "stuck",
                   "triage", "spec", "sendback", "rework", "retest", "escalate", "approve", "drop", "postpone", "resume",
                   "answer", "found", "unobtainable", "needsamples", "checked", "merge", "branch", "pr", "checks",
-                  "roles", "agents", "gates", "commit", "push", "busy", "version", "update"):
+                  "roles", "agents", "gates", "commit", "push", "busy", "version", "update", "sync"):
             for argv in ((c, "--help"), (c, "4", "-h"), (c, "4", "--help")):
                 rc, out, _ = call(*argv)
                 self.assertEqual((rc, out.splitlines()[0]), (0, flowee.__doc__.splitlines()[0]), argv)
@@ -290,6 +290,200 @@ class SelfCheck(Remote):
         self.assertEqual(oct(me.stat().st_mode & 0o777), oct((HERE / "flowee.py").stat().st_mode & 0o777))
         self.assertEqual([p.name for p in self.d.glob(".flowee-*")], [])
         self.assertIn("is already the served client 99.0.0", run().stdout)
+
+
+FAKE_HERMES = r'''
+import json, os, sys, time
+from pathlib import Path
+here = Path(__file__).parent
+with open(here / "argv.jsonl", "a") as f:
+    f.write(json.dumps(sys.argv[1:]) + "\n")
+if (here / "fail").exists():
+    sys.exit(1)
+a = sys.argv[2:]
+if a[0] == "--board":
+    a = a[2:]
+db = here / "cards.json"
+cards = json.loads(db.read_text()) if db.exists() else []
+opt = lambda k: a[a.index(k) + 1] if k in a else None
+if a[0] == "list":
+    print(json.dumps([c for c in cards if c["tenant"] == opt("--tenant") and c["status"] != "archived"]))
+elif a[0] == "create":
+    same = [c for c in cards if c["key"] == opt("--idempotency-key") and c["status"] != "archived"]
+    if same:
+        print(json.dumps(same[0]))
+        sys.exit(0)
+    c = {"id": f"t{len(cards) + 1}", "title": a[1], "assignee": opt("--assignee"), "status": "ready", "tenant": opt("--tenant"),
+         "workspace_path": opt("--workspace").split(":", 1)[1], "key": opt("--idempotency-key"), "body": opt("--body"),
+         "created_at": int(time.time()), "completed_at": None}
+    cards.append(c)
+    db.write_text(json.dumps(cards))
+    print(json.dumps(c))
+'''
+
+
+class Waker(Remote):
+    """The hermes-kanban waker against a fake `hermes` that records its argv and dedups on the idempotency key."""
+
+    def setUp(self):
+        super().setUp()
+        self.h = self.d / "hermes"
+        self.h.mkdir()
+        (self.h / "fake.py").write_text(FAKE_HERMES)
+        (self.d / "key").write_text("k-acme\n")
+        self.agents = [{"name": "board", "role": "board", "paused": False, "holds": []},
+                       {"name": "dev1", "role": "developer", "paused": False, "holds": []},
+                       {"name": "dev2", "role": "developer", "paused": False, "holds": []},
+                       {"name": "tester", "role": "tester", "paused": False, "holds": []}]
+        self.ready([])
+
+    def conf(self, waker=True, extra="", agents=("dev1", "dev2", "tester")):
+        rows = "".join(f'{a} = {{ profile = "acme", dir = "{self.d}/clones/{a}" }}\n' for a in agents)
+        w = (f'[waker]\nkind = "hermes-kanban"\ncommand = ["{sys.executable}", "{self.h}/fake.py"]\n{extra}\n[waker.agents]\n{rows}'
+             if waker else "")
+        (self.d / ".flowee.toml").write_text(f'url = "{self.s.url}"\nworkspace = "acme"\nkey_file = "{self.d}/key"\nagent = "dev1"\n{w}')
+        flowee._config = None
+
+    def ready(self, entries, status=200):
+        body = {"ok": True, "ready": entries, "held": [], "agents": self.agents, "source": "mirror"} if status == 200 else {"ok": False, "error": "not_found", "message": "There is no GET /v1/ready."}
+        self.s.replies["/w/acme/v1/ready"] = [(status, body)]
+
+    def argv(self):
+        f = self.h / "argv.jsonl"
+        return [json.loads(x)[1:] for x in f.read_text().splitlines()] if f.exists() else []
+
+    def creates(self):
+        return [a for a in self.argv() if "create" in a]
+
+    def cards(self):
+        f = self.h / "cards.json"
+        return json.loads(f.read_text()) if f.exists() else []
+
+    def set_card(self, cid, **kw):
+        cards = self.cards()
+        for c in cards:
+            if c["id"] == cid:
+                c.update(kw)
+        (self.h / "cards.json").write_text(json.dumps(cards))
+
+    def handoff(self, wake):
+        self.s.replies["/w/acme/v1/handoff"] = [(200, {"ok": True, "state": "ready for testing", "wake": wake})]
+        return call("handoff", "12", stdin="done")
+
+    W12 = [{"role": "tester", "n": 12, "key": "flowee:acme:12:3"}]
+
+    def test_without_waker_nothing_is_called_and_stdout_is_unchanged(self):
+        self.conf(waker=False)
+        real, flowee.subprocess.run = flowee.subprocess.run, lambda *a, **k: self.fail(f"subprocess {a}")
+        try:
+            rc, out, err = self.handoff(self.W12)
+        finally:
+            flowee.subprocess.run = real
+        self.assertEqual((rc, json.loads(out), err), (0, {"state": "ready for testing", "wake": self.W12}, ""))
+        self.assertEqual([g["path"] for g in self.s.got], ["/w/acme/v1/handoff"])
+
+    def test_unknown_kind_is_refused_before_the_command(self):
+        (self.d / ".flowee.toml").write_text(f'url = "{self.s.url}"\nworkspace = "acme"\nkey_file = "{self.d}/key"\nagent = "dev1"\n[waker]\nkind = "pager"\n')
+        flowee._config = None
+        rc, _, err = self.handoff(self.W12)
+        self.assertEqual((rc, err), (2, "refused: unknown waker kind 'pager' in [waker]; known: hermes-kanban"))
+        self.assertEqual(self.s.got, [])
+
+    def test_a_wake_makes_one_card_with_the_flags(self):
+        self.conf(extra='board = "flowee"\nmax_runtime = "3h"\nskills = ["flowee-use"]')
+        rc, out, err = self.handoff(self.W12)
+        self.assertEqual((rc, json.loads(out)["state"], err), (0, "ready for testing", ""))
+        [a] = self.creates()
+        self.assertEqual(a[:4], ["--board", "flowee", "create", "Flowee acme #12: tester"])
+        for flag, v in (("--assignee", "acme"), ("--workspace", f"dir:{os.path.realpath(self.d / 'clones/tester')}"), ("--tenant", "flowee-acme"),
+                        ("--idempotency-key", "flowee:acme:12:3"), ("--max-runtime", "3h"), ("--skill", "flowee-use"), ("--body", flowee.BODY)):
+            self.assertEqual(a[a.index(flag) + 1], v, flag)
+        self.assertEqual(a[-1], "--json")
+        self.assertIn("(once)", flowee.BODY)  # a woken board run takes one ticket per card
+
+    def test_the_same_wake_twice_then_sync_holds_one_card(self):
+        self.conf()
+        self.handoff(self.W12)
+        self.set_card("t1", status="done", completed_at=int(time.time()))  # open cards are skipped by title, done ones by key
+        self.handoff(self.W12)
+        self.ready([{"n": 12, "role": "tester", "state": "ready for testing", "key": "flowee:acme:12:3", "since": "x"}])
+        self.assertEqual(json.loads(call("sync")[1]), {"created": [], "existing": 1, "rewoken": [], "gave_up": []})
+        self.assertEqual({a[a.index("--idempotency-key") + 1] for a in self.creates()}, {"flowee:acme:12:3"})
+        self.assertEqual((len(self.creates()), len(self.cards())), (3, 1))
+
+    def test_a_failing_hermes_never_changes_the_command(self):
+        self.conf()
+        (self.h / "fail").write_text("")
+        rc, out, err = self.handoff(self.W12)
+        self.assertEqual((rc, json.loads(out)), (0, {"state": "ready for testing", "wake": self.W12}))
+        self.assertEqual(len(err.splitlines()), 1)
+        self.assertTrue(err.startswith("waker: "), err)
+
+    def test_targets_a_free_agent_of_the_role(self):
+        self.conf()
+        self.agents[1]["holds"] = [7]
+        dev = [{"role": "developer", "n": 5, "key": "flowee:acme:5:1"}]
+        self.handoff(dev)
+        self.assertEqual(self.cards()[-1]["workspace_path"], os.path.realpath(self.d / "clones/dev2"))
+        self.agents[2]["paused"] = True
+        self.ready([])
+        self.handoff([{"role": "developer", "n": 6, "key": "flowee:acme:6:1"}])
+        self.assertEqual(self.cards()[-1]["workspace_path"], os.path.realpath(self.d / "clones/dev1"))
+        self.agents[2]["paused"] = False
+        self.ready([])
+        rc, _, _ = self.handoff([{"role": "developer", "n": 8, "key": "flowee:acme:8:1"}])
+        self.assertEqual((rc, len(self.cards())), (0, 2))  # both have an open card: none now
+        self.set_card("t1", status="done", completed_at=int(time.time()))
+        self.ready([{"n": 8, "role": "developer", "state": "ready", "key": "flowee:acme:8:1", "since": "x"}])
+        out = json.loads(call("sync")[1])
+        self.assertEqual([(c["n"], c["agent"]) for c in out["created"]], [(8, "dev2")])
+        self.conf(agents=("dev1",))
+        rc, _, err = self.handoff([{"role": "board", "n": 9, "key": "flowee:acme:9:1"}])
+        self.assertEqual((rc, err, len(self.cards())), (0, "", 3))  # no board agent configured
+
+    def test_sync_creates_missing_cards_and_rewakes(self):
+        self.conf(extra="rewake_minutes = 30\nmax_rewakes = 2", agents=("board", "dev1", "dev2", "tester"))
+        entries = [{"n": 1, "role": "board", "state": "needs triage", "key": "flowee:acme:1:1", "since": "x"},
+                   {"n": 2, "role": "developer", "state": "ready", "key": "flowee:acme:2:4", "since": "x"},
+                   {"n": 3, "role": "tester", "state": "ready for testing", "key": "flowee:acme:3:2", "since": "x"}]
+        self.handoff([{"role": "board", "n": 1, "key": "flowee:acme:1:1"}])
+        self.ready(entries)
+        out = json.loads(call("sync")[1])
+        self.assertEqual(([c["n"] for c in out["created"]], out["existing"]), ([2, 3], 1))
+        self.assertEqual(json.loads(call("sync")[1]), {"created": [], "existing": 3, "rewoken": [], "gave_up": []})
+        old = int(time.time()) - 3600
+        self.ready(entries[:1])
+        self.set_card("t1", status="done", completed_at=old)
+        self.assertEqual(json.loads(call("sync")[1])["rewoken"][0]["key"], "flowee:acme:1:1:r1")
+        self.set_card("t4", status="done", completed_at=old)
+        self.assertEqual(json.loads(call("sync")[1])["rewoken"][0]["key"], "flowee:acme:1:1:r2")
+        self.set_card("t5", status="done", completed_at=int(time.time()))
+        self.assertEqual(json.loads(call("sync")[1])["existing"], 1)  # done too recently
+        self.set_card("t5", completed_at=old)
+        rc, out, err = call("sync")
+        self.assertEqual((rc, json.loads(out)["gave_up"], err), (0, [{"n": 1, "role": "board", "wakes": 3}], "waker: #1 not taken after 3 wakes"))
+        self.assertEqual(len(self.cards()), 5)
+
+    def test_sync_refusals_dry_run_and_no_agent_identity(self):
+        self.conf(waker=False)
+        entries = [{"n": 4, "role": "developer", "state": "ready", "key": "flowee:acme:4:1", "since": "x"}]
+        self.ready(entries)
+        rc, out, _ = call("sync", "--dry-run")
+        self.assertEqual((rc, json.loads(out)["created"]), (0, [{"n": 4, "role": "developer", "key": "flowee:acme:4:1", "agent": None}]))
+        self.assertEqual(call("sync")[0], 2)
+        self.conf()
+        rc, out, _ = call("sync", "--dry-run")
+        self.assertEqual((rc, json.loads(out)["created"][0]["agent"], self.creates()), (0, "dev1", []))
+        self.ready([], status=404)
+        rc, _, err = call("sync")
+        self.assertEqual((rc, err), (2, "refused: the instance predates GET /v1/ready: update it, or keep the agents polling"))
+        os.environ["FLOWEE_CONFIG"] = str(self.d / "noagent.toml")
+        Path(os.environ["FLOWEE_CONFIG"]).write_text((self.d / ".flowee.toml").read_text().replace('agent = "dev1"\n', ""))
+        flowee._config = None
+        self.ready(entries)
+        self.assertEqual(call("sync")[0], 0)
+        g = self.s.got[-1]
+        self.assertEqual((g["path"], g["headers"]["Authorization"], "X-Flowee-Agent" in g["headers"]), ("/w/acme/v1/ready", "Bearer k-acme", False))
 
 
 class Local(unittest.TestCase):

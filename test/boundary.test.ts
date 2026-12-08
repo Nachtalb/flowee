@@ -72,8 +72,10 @@ describe("architecture boundaries", () => {
     for (const [path, src] of Object.entries(tui)) for (const i of imports(src)) if (i.startsWith("../")) expect(i.startsWith("../src/ports/"), `${path} imports ${i}`).toBe(true);
   });
 
-  it("nothing in src names a project, a person, a repository or a chat id", () => {
+  it("nothing in src or the client names a project, a person, a repository or a chat id", () => {
     // the test workspaces stand for real ones: none of their repositories, people or chats may leak into the code
+    const client = import.meta.glob("../client/flowee.py", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+    expect(Object.keys(client)).toEqual(["../client/flowee.py"]);
     const named = (fixtures.workspaces as any[]).flatMap((w) => [
       ...w.tracker.repos.map((r: any) => (typeof r === "string" ? r : r.repo)),
       ...w.owners.flatMap((o: any) => [o.name, o.tracker, o.chat]),
@@ -83,6 +85,6 @@ describe("architecture boundaries", () => {
     ]);
     const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
     const re = new RegExp(`\\b(${[...new Set(named.filter((x): x is string => !!x))].map(esc).join("|")})\\b|nachtalb(?!\\/flowee)`, "i");
-    for (const [path, src] of Object.entries(files)) expect(re.exec(src)?.[0], path).toBeUndefined();
+    for (const [path, src] of Object.entries({ ...files, ...client })) expect(re.exec(src)?.[0], path).toBeUndefined();
   });
 });
