@@ -42,6 +42,20 @@ describe("GitHub capabilities (the shared cases are in tracker-contract.test.ts)
     expect(gh.writes.filter((w) => w.includes("/git/refs"))).toEqual(["POST /repos/acme/shop/git/refs", "PATCH /repos/acme/shop/git/refs/tags/tested"]);
   });
 
+  it("prereleases count only when asked for, in one newest-first list with the releases; drafts never", async () => {
+    const a = gh.commit("feat: a (#1)");
+    for (const v of ["1.0.0", "latest", "1.1.0", "draft"]) code.publish(v, a);
+    code.releases.find((r) => r.name === "latest")!.prerelease = true;
+    Object.assign(code.releases[0], { draft: true, prerelease: true });
+    expect((await t.releases.recent()).map((r) => r.tag)).toEqual(["1.1.0", "1.0.0"]);
+    expect((await t.releases.recent(false)).map((r) => r.tag)).toEqual(["1.1.0", "1.0.0"]);
+    expect((await t.releases.recent(true)).map((r) => r.tag)).toEqual(["1.1.0", "latest", "1.0.0"]);
+    for (let i = 0; i < 12; i++) code.publish(`2.${i}.0`, a);
+    for (const r of code.releases.slice(0, 12)) r.prerelease = true;
+    expect(await t.releases.recent(true)).toHaveLength(10);
+    expect((await t.releases.recent()).map((r) => r.tag)).toEqual(["1.1.0", "1.0.0"]);
+  });
+
   it("a tracker without a capability answers 501 unsupported", async () => {
     const bare = { ...t, pulls: undefined } as unknown as Tracker;
     expect(await refusal(Promise.resolve().then(() => capability(bare, "pulls")))).toEqual([501, "unsupported", "The tracker does not support pull requests."]);

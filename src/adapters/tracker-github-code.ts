@@ -189,14 +189,14 @@ export class GitHubChecks implements Checks {
 export class GitHubReleases implements Releases {
   constructor(private gh: GitHub) {}
 
-  async recent(): Promise<Release[]> {
+  async recent(prerelease = false): Promise<Release[]> {
     const rs = await this.gh.req<{ tag_name: string; name: string | null; body: string | null; html_url: string; published_at: string; draft?: boolean; prerelease?: boolean }[]>(
       "GET",
       `${this.gh.r}/releases?per_page=${RECENT_RELEASES + 10}`,
       "the releases",
     );
     return rs
-      .filter((r) => !r.draft && !r.prerelease)
+      .filter((r) => !r.draft && (prerelease || !r.prerelease))
       .slice(0, RECENT_RELEASES)
       .map((r) => ({ tag: r.tag_name, name: r.name || r.tag_name, sha: /build from `?([0-9a-f]{40})/.exec(r.body ?? "")?.[1] ?? null, body: r.body ?? "", url: r.html_url, publishedAt: r.published_at }));
   }

@@ -178,8 +178,8 @@ export const tooManyCommits = (branch: string, since: string) =>
 export const RECENT_RELEASES = 10;
 
 export interface Releases {
-  /** The published releases (no drafts or pre-releases), newest first, at most `RECENT_RELEASES`. */
-  recent(): Promise<Release[]>;
+  /** The published releases (never drafts; pre-releases only with `prerelease`), newest first, at most `RECENT_RELEASES`. */
+  recent(prerelease?: boolean): Promise<Release[]>;
 }
 
 export interface Tags {

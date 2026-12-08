@@ -189,6 +189,11 @@
                   "type": "boolean",
                   "default": true,
                   "description": "Test cards say `📦 In <version> or later`."
+                },
+                "prerelease": {
+                  "type": "boolean",
+                  "default": false,
+                  "description": "A non-draft prerelease counts as a published release (source release)."
                 }
               },
               "description": "On, with these options."

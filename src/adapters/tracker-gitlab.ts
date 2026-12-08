@@ -480,7 +480,8 @@ class GitLabChecks implements Checks {
 class GitLabReleases implements Releases {
   constructor(private gl: GitLab) {}
 
-  async recent(): Promise<Release[]> {
+  // GitLab has no prerelease flag: the option changes nothing here
+  async recent(_prerelease?: boolean): Promise<Release[]> {
     const rs = await this.gl.req<{ tag_name: string; name: string | null; description: string | null; released_at: string; upcoming_release?: boolean; _links?: { self?: string } }[]>(
       "GET",
       `${this.gl.p}/releases?order_by=released_at&sort=desc&per_page=${RECENT_RELEASES + 10}`,

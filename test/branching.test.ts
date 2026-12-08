@@ -2,7 +2,7 @@
 // versioning and the other options loads with the right guards, the starting points `trunk` and `pr-release` keep
 // the documents written before, and two walks against the Worker: single branch with versioning, feature branches
 // without it.
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { validate } from "../src/config/schema";
 import { featureProblems } from "../src/config/features";
 import { FLOW, flowOf, PRESETS, rawFlow, startOf } from "../src/config/presets";
@@ -104,6 +104,9 @@ describe("the starting points trunk and pr-release", () => {
   it("an invalid combination is refused in one sentence with its JSON path", () => {
     const base = JSON.parse(JSON.stringify(workspaces.workspaces[1]));
     expect(validate({ ...base, features: { releases: { source: "tag" } } })).toEqual(["$.features.releases.tag: is required when source is 'tag'."]);
+    expect(validate({ ...base, features: { releases: { prerelease: true } } })).toEqual([]);
+    expect(validate({ ...base, features: { releases: { prerelease: "yes" } } })).toEqual(["$.features.releases.prerelease: must be a boolean."]);
+    expect(resolve({ releases: true }).releases!.prerelease).toBe(false);
     expect(validate({ ...base, features: { uiReview: true } })).toEqual(["$.features.uiReview: name at least one of paths, addedFiles or addedLines."]);
   });
 });
@@ -201,6 +204,49 @@ describe("versioning: the minimum version on a test card", () => {
     await inFlow((f) => f.cron(), "relmain");
     expect(relmain.label(6)).toEqual(["human review"]);
     expect((await card(6)).version).toBe("2.1.0");
+  });
+
+  describe("with prerelease", () => {
+    const pre = (on: boolean) => inFlow((f) => void (f.s.features.releases!.prerelease = on), "relmain");
+    afterEach(() => pre(false));
+
+    it("off, a prerelease is ignored; on, it moves the held card on and is its version line; a draft never counts", async () => {
+      const code = new FakeCode(relmain);
+      relmain.add({ number: 7, state_label: "board review" });
+      const a = relmain.commit("feat: nightly thing (#7)");
+      code.publish("latest", a);
+      code.releases[0].prerelease = true;
+      expect((await r("board", "escalate", { n: 7, comment: CARD })).body.state).toBe("awaiting release");
+      await inFlow((f) => f.cron(), "relmain");
+      expect(relmain.label(7)).toEqual(["awaiting release"]);
+      expect(await version(7)).toBeNull();
+      await pre(true);
+      code.releases[0].draft = true;
+      await inFlow((f) => f.cron(), "relmain");
+      expect(relmain.label(7)).toEqual(["awaiting release"]);
+      code.releases[0].draft = false;
+      const sent = tg.of("sendRichMessage").length;
+      await inFlow((f) => f.cron(), "relmain");
+      expect(relmain.label(7)).toEqual(["human review"]);
+      expect((await card(7)).version).toBe("latest");
+      expect(JSON.stringify(tg.of("sendRichMessage").slice(sent))).toContain("📦 In latest or later");
+    });
+
+    it("on, a card whose commits a prerelease already has does not wait; the version is the oldest of releases and prereleases with them", async () => {
+      const code = new FakeCode(relmain);
+      relmain.add({ number: 8, state_label: "board review" });
+      code.publish("3.0.0", relmain.commit("feat: before"));
+      const a = relmain.commit("feat: thing (#8)");
+      code.publish("3.1.0-rc1", a);
+      code.releases[0].prerelease = true;
+      code.publish("3.1.0", a);
+      expect(await version(8)).toBe("3.1.0");
+      await pre(true);
+      expect(await version(8)).toBe("3.1.0-rc1");
+      code.releases.shift();
+      expect((await r("board", "escalate", { n: 8, comment: CARD })).body.state).toBe("human review");
+      expect((await card(8)).version).toBe("3.1.0-rc1");
+    });
   });
 });
 

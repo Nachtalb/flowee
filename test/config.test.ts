@@ -21,7 +21,7 @@ const FULL: Complete<Omit<WorkspaceDoc, "flow">> & { flow: { preset: string } } 
   extensions: ["builtin:samples"],
   features: {
     pullRequests: { branch: "t/{n}", checks: ["build"], method: "squash", merger: "developer", deleteBranch: false },
-    releases: { source: "tag", tag: "stable", testedTag: "tested", checks: ["build"], skip: ["docs"], hold: true, versionLine: false },
+    releases: { source: "tag", tag: "stable", testedTag: "tested", checks: ["build"], skip: ["docs"], hold: true, versionLine: false, prerelease: true },
     samples: { root: "Samples/", notNeededLabel: "no sample" },
     uiReview: { paths: ["ui/**"], addedFiles: ["views/**"], addedLines: ["@Composable"], ignore: ["test/**"] },
     dependencyTickets: { authors: ["dependabot[bot]"], labels: ["deps"] },

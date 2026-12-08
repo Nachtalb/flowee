@@ -85,7 +85,7 @@ export async function published(f: Flowee, repo: Repo): Promise<{ version: strin
     const sha = await capability(repo.tracker, "tags").get(String(r.tag));
     return sha ? { version: `${r.tag} ${s7(sha)}`, sha } : null;
   }
-  const [rel] = await capability(repo.tracker, "releases").recent();
+  const [rel] = await capability(repo.tracker, "releases").recent(r.prerelease);
   return rel ? built(repo, rel) : null;
 }
 
@@ -114,7 +114,7 @@ export async function firstVersion(f: Flowee, t: Ticket): Promise<string | null>
     return (await has(b)) ? (b as { version: string }).version : null;
   }
   let first: string | null = null;
-  for (const rel of await capability(repo.tracker, "releases").recent()) {
+  for (const rel of await capability(repo.tracker, "releases").recent(r.prerelease)) {
     const b = await built(repo, rel);
     if (!(await has(b))) break;
     first = rel.name;

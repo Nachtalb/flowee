@@ -30,6 +30,8 @@ export interface ReleasesFeature {
   hold: boolean;
   /** Test cards say `📦 In <version> or later`. */
   versionLine: boolean;
+  /** A non-draft prerelease counts as a published release (`source: "release"`). */
+  prerelease: boolean;
 }
 
 /** The former `features.samples`: now the `samples` example extension (docs/flows.md, "Extending the flow"). */
@@ -98,7 +100,7 @@ export type FeaturesDoc = { [K in FeatureName]?: boolean | Partial<NonNullable<F
 
 export const DEFAULTS: { [K in FeatureName]-?: NonNullable<Features[K]> } = {
   pullRequests: { branch: "flowee/{n}", checks: [], method: "merge", merger: "flow", deleteBranch: true },
-  releases: { source: "release", checks: [], skip: ["docs", "chore", "test"], hold: true, versionLine: true },
+  releases: { source: "release", checks: [], skip: ["docs", "chore", "test"], hold: true, versionLine: true, prerelease: false },
   uiReview: { paths: [], addedFiles: [], addedLines: [], ignore: [] },
   dependencyTickets: { authors: ["dependabot[bot]", "renovate[bot]"], labels: [] },
   securityAlertTickets: { labels: ["bug"], checkHours: 6 },
