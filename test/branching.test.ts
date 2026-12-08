@@ -107,6 +107,11 @@ describe("the starting points trunk and pr-release", () => {
     expect(validate({ ...base, features: { releases: { prerelease: true } } })).toEqual([]);
     expect(validate({ ...base, features: { releases: { prerelease: "yes" } } })).toEqual(["$.features.releases.prerelease: must be a boolean."]);
     expect(resolve({ releases: true }).releases!.prerelease).toBe(false);
+    expect(validate({ ...base, features: { releases: { tags: ["latest"] } } })).toEqual([]);
+    expect(validate({ ...base, features: { releases: { tags: [] } } })).toEqual([]);
+    expect(validate({ ...base, features: { releases: { tags: "latest" } } })).toEqual(["$.features.releases.tags: must be an array."]);
+    expect(validate({ ...base, features: { releases: { tags: ["latest", 1] } } })).toEqual(["$.features.releases.tags[1]: must be a string."]);
+    expect(resolve({ releases: true }).releases!.tags).toEqual([]);
     expect(validate({ ...base, features: { uiReview: true } })).toEqual(["$.features.uiReview: name at least one of paths, addedFiles or addedLines."]);
   });
 });
@@ -246,6 +251,53 @@ describe("versioning: the minimum version on a test card", () => {
       code.releases.shift();
       expect((await r("board", "escalate", { n: 8, comment: CARD })).body.state).toBe("human review");
       expect((await card(8)).version).toBe("3.1.0-rc1");
+    });
+  });
+
+  describe("with tags", () => {
+    const set = (tags: string[], prerelease = true) => inFlow((f) => void Object.assign(f.s.features.releases!, { tags, prerelease }), "relmain");
+    afterEach(() => set([], false));
+
+    it("unset, a newer side prerelease is the published build and holds the card; set, only the listed release counts", async () => {
+      const code = new FakeCode(relmain);
+      relmain.add({ number: 9, state_label: "board review" });
+      const base = relmain.commit("feat: before");
+      const a = relmain.commit("feat: rolling thing (#9)");
+      code.publish("latest", a);
+      code.publish("files", base);
+      for (const x of code.releases) x.prerelease = true;
+      code.releases[0].body = "Files for the build.";
+      code.tags.set("files", base);
+      await set([]);
+      expect(await version(9)).toBeNull();
+      expect((await r("board", "escalate", { n: 9, comment: CARD })).body.state).toBe("awaiting release");
+      await inFlow((f) => f.cron(), "relmain");
+      expect(relmain.label(9)).toEqual(["awaiting release"]);
+      await set(["latest"]);
+      expect(await version(9)).toBe("latest");
+      const sent = tg.of("sendRichMessage").length;
+      await inFlow((f) => f.cron(), "relmain");
+      expect(relmain.label(9)).toEqual(["human review"]);
+      expect((await card(9)).version).toBe("latest");
+      expect(JSON.stringify(tg.of("sendRichMessage").slice(sent))).toContain("📦 In latest or later");
+    });
+
+    it("set, a card whose commits the listed release has does not wait; one it lacks waits though another release has them", async () => {
+      const code = new FakeCode(relmain);
+      relmain.add({ number: 10, state_label: "board review" });
+      relmain.add({ number: 11, state_label: "board review" });
+      const a = relmain.commit("feat: in the build (#10)");
+      code.publish("latest", a);
+      const b = relmain.commit("feat: after the build (#11)");
+      code.publish("files", b);
+      for (const x of code.releases) x.prerelease = true;
+      await set(["latest"]);
+      expect((await r("board", "escalate", { n: 10, comment: CARD })).body.state).toBe("human review");
+      expect((await card(10)).version).toBe("latest");
+      expect(await version(11)).toBeNull();
+      expect((await r("board", "escalate", { n: 11, comment: CARD })).body.state).toBe("awaiting release");
+      await inFlow((f) => f.cron(), "relmain");
+      expect(relmain.label(11)).toEqual(["awaiting release"]);
     });
   });
 });

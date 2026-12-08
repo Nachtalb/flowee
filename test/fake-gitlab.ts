@@ -354,6 +354,10 @@ export class FakeGitLab {
       return list(ps.map((p) => ({ ...p, sha: q.get("sha") })));
     }
     if (r === "releases") return list(this.releases);
+    if ((m = /^releases\/(.+)$/.exec(r))) {
+      const rel = this.releases.find((x) => x.tag_name === m![1]);
+      return rel ? ok(rel) : nf();
+    }
     return ok({ message: `fake gitlab: no route ${method} ${r}` }, 501);
   }
 }

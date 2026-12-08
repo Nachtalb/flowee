@@ -56,6 +56,25 @@ describe("GitHub capabilities (the shared cases are in tracker-contract.test.ts)
     expect((await t.releases.recent()).map((r) => r.tag)).toEqual(["1.1.0", "1.0.0"]);
   });
 
+  it("with tags only those releases count, however many others are newer; a prerelease or a draft among them as without", async () => {
+    const a = gh.commit("feat: a (#1)");
+    for (const v of ["1.0.0", "latest", "files"]) code.publish(v, a);
+    for (const v of ["latest", "files"]) code.releases.find((r) => r.name === v)!.prerelease = true;
+    expect((await t.releases.recent(true)).map((r) => r.tag)).toEqual(["files", "latest", "1.0.0"]);
+    expect((await t.releases.recent(true, [])).map((r) => r.tag)).toEqual(["files", "latest", "1.0.0"]);
+    expect((await t.releases.recent(true, ["latest"])).map((r) => r.tag)).toEqual(["latest"]);
+    expect(await t.releases.recent(false, ["latest"])).toEqual([]);
+    expect(await t.releases.recent(true, ["absent"])).toEqual([]);
+    for (let i = 0; i < 30; i++) code.publish(`side-${i}`, a);
+    expect((await t.releases.recent(true)).map((r) => r.tag)).not.toContain("latest");
+    expect((await t.releases.recent(true, ["latest"]))[0]).toMatchObject({ tag: "latest", name: "latest", sha: a });
+    // newest created first, whatever the order they are listed in
+    code.releases.find((r) => r.name === "latest")!.created_at = "2026-11-22T00:00:00Z";
+    expect((await t.releases.recent(true, ["1.0.0", "latest", "1.0.0"])).map((r) => r.tag)).toEqual(["latest", "1.0.0"]);
+    code.releases.find((r) => r.name === "latest")!.draft = true;
+    expect((await t.releases.recent(true, ["1.0.0", "latest"])).map((r) => r.tag)).toEqual(["1.0.0"]);
+  });
+
   it("a tracker without a capability answers 501 unsupported", async () => {
     const bare = { ...t, pulls: undefined } as unknown as Tracker;
     expect(await refusal(Promise.resolve().then(() => capability(bare, "pulls")))).toEqual([501, "unsupported", "The tracker does not support pull requests."]);

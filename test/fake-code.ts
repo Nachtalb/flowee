@@ -32,7 +32,7 @@ export class FakeCode {
   /** The token may read the Actions runs (else 403, as GitHub answers a token without "Actions: read"). */
   actionsAllowed = true;
   /** Newest first, as the API lists them. */
-  releases: { tag_name: string; name: string; body: string; html_url: string; published_at: string; draft?: boolean; prerelease?: boolean }[] = [];
+  releases: { tag_name: string; name: string; body: string; html_url: string; published_at: string; created_at: string; draft?: boolean; prerelease?: boolean }[] = [];
   tags = new Map<string, string>();
   merged: { number: number; method: string; title?: string }[] = [];
   /** pull request number -> its merge commit, answered as the issue's `merged` event */
@@ -91,7 +91,7 @@ export class FakeCode {
   }
 
   publish(name: string, sha: string) {
-    this.releases.unshift({ tag_name: name, name, body: `Built from main.\n\nbuild from \`${sha}\``, html_url: `https://github.com/${this.gh.repo}/releases/${name}`, published_at: "2026-11-20T00:00:00Z" });
+    this.releases.unshift({ tag_name: name, name, body: `Built from main.\n\nbuild from \`${sha}\``, html_url: `https://github.com/${this.gh.repo}/releases/${name}`, published_at: "2026-11-20T00:00:00Z", created_at: "2026-11-20T00:00:00Z" });
   }
 
   private idx(sha: string) {
@@ -168,6 +168,10 @@ export class FakeCode {
       return ok(pull(p));
     }
     if (rest === "releases") return ok(this.releases);
+    if ((m = /^releases\/tags\/(.+)$/.exec(rest))) {
+      const rel = this.releases.find((x) => x.tag_name === decodeURIComponent(m![1]) && !x.draft);
+      return rel ? ok(rel) : nf();
+    }
     if ((m = /^git\/ref\/tags\/(.+)$/.exec(rest))) return this.tags.has(m[1]) ? ok({ object: { sha: this.tags.get(m[1]), type: "commit" } }) : nf();
     if (rest === "git/refs" && method === "POST") {
       this.tags.set(String(body.ref).replace("refs/tags/", ""), body.sha);

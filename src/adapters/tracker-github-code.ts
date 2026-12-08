@@ -194,12 +194,14 @@ export class GitHubChecks implements Checks {
 export class GitHubReleases implements Releases {
   constructor(private gh: GitHub) {}
 
-  async recent(prerelease = false): Promise<Release[]> {
-    const rs = await this.gh.req<{ tag_name: string; name: string | null; body: string | null; html_url: string; published_at: string; draft?: boolean; prerelease?: boolean }[]>(
-      "GET",
-      `${this.gh.r}/releases?per_page=${RECENT_RELEASES + 10}`,
-      "the releases",
-    );
+  async recent(prerelease = false, tags: string[] = []): Promise<Release[]> {
+    type Gh = { tag_name: string; name: string | null; body: string | null; html_url: string; published_at: string; created_at: string; draft?: boolean; prerelease?: boolean };
+    // listed tags are read one by one, so no number of other releases pushes them out of the list (newest created first, as it is)
+    const rs = tags.length
+      ? (await Promise.all([...new Set(tags)].map((t) => orNull(this.gh.req<Gh>("GET", `${this.gh.r}/releases/tags/${enc(t)}`, `the release ${t}`)))))
+          .filter((r) => r !== null)
+          .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+      : await this.gh.req<Gh[]>("GET", `${this.gh.r}/releases?per_page=${RECENT_RELEASES + 10}`, "the releases");
     return rs
       .filter((r) => !r.draft && (prerelease || !r.prerelease))
       .slice(0, RECENT_RELEASES)

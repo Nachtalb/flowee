@@ -165,6 +165,21 @@ describe("GitLab adapter", () => {
     expect((await t.releases.recent()).map((r) => r.tag)).toEqual(["1.0.0"]);
     expect((await t.releases.recent(true)).map((r) => r.tag)).toEqual(["1.0.0"]);
   });
+
+  it("with tags only those releases count, however many others are newer; an upcoming one among them never", async () => {
+    const a = gl.commit("feat: a");
+    gl.publish("1.0.0", a);
+    gl.publish("stable", a);
+    for (let i = 0; i < 30; i++) gl.publish(`side-${i}`, a);
+    expect((await t.releases.recent()).map((r) => r.tag)).not.toContain("stable");
+    expect((await t.releases.recent(false, [])).map((r) => r.tag)).not.toContain("stable");
+    expect((await t.releases.recent(false, ["stable"]))[0]).toMatchObject({ tag: "stable", name: "stable", sha: a });
+    expect(await t.releases.recent(false, ["absent"])).toEqual([]);
+    gl.releases.find((r) => r.name === "stable")!.released_at = "2026-11-22T00:00:00Z";
+    expect((await t.releases.recent(false, ["1.0.0", "stable"])).map((r) => r.tag)).toEqual(["stable", "1.0.0"]);
+    gl.releases.find((r) => r.name === "stable")!.upcoming_release = true;
+    expect((await t.releases.recent(false, ["1.0.0", "stable"])).map((r) => r.tag)).toEqual(["1.0.0"]);
+  });
 });
 
 describe("repository references (GitLab)", () => {

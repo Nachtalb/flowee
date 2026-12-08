@@ -34,7 +34,7 @@ describe("terms", () => {
     expect(holds("releases.hold", f)).toBe(true);
     expect(holds("releases.testedTag", f)).toBe(false);
     expect(resolve({ samples: false, releases: { hold: false } })).toEqual({
-      releases: { source: "release", checks: [], skip: ["docs", "chore", "test"], hold: false, versionLine: true, prerelease: false },
+      releases: { source: "release", checks: [], skip: ["docs", "chore", "test"], hold: false, versionLine: true, prerelease: false, tags: [] },
     });
   });
 

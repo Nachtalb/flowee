@@ -45,6 +45,7 @@ export const FEATURES_SCHEMA: S = {
       hold: bool("Test cards wait in `awaiting release` until the release has the ticket's code.", true),
       versionLine: bool("Test cards say `📦 In <version> or later`.", true),
       prerelease: bool("A non-draft prerelease counts as a published release (source release).", false),
+      tags: strs("Only releases with one of these tags count as published (source release); empty: every release.", { default: [] }),
     }),
     samples: feature("The former samples switch: the workspace gets the builtin:samples extension with these options (docs/flows.md, Extending the flow).", SAMPLES_OPTIONS),
     uiReview: feature("A pass whose diff changes the UI goes to board review with an owner card.", {

@@ -194,6 +194,16 @@
                   "type": "boolean",
                   "default": false,
                   "description": "A non-draft prerelease counts as a published release (source release)."
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "One entry."
+                  },
+                  "description": "Only releases with one of these tags count as published (source release); empty: every release.",
+                  "default": []
                 }
               },
               "description": "On, with these options."

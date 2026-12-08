@@ -237,6 +237,10 @@ describe.each(Object.keys(HARNESSES) as TrackerKind[])("tracker contract: %s", (
     h.publish("1.3.0", a);
     expect((await rel.recent()).map((r) => r.tag)).toEqual(["1.3.0", "1.2.0"]);
     expect((await rel.recent())[1]).toMatchObject({ tag: "1.2.0", name: "1.2.0", sha: a });
+    for (let i = 0; i < 25; i++) h.publish(`2.${i}.0`, a);
+    expect((await rel.recent()).map((r) => r.tag)).not.toContain("1.2.0");
+    expect((await rel.recent(false, ["1.2.0"])).map((r) => r.tag)).toEqual(["1.2.0"]);
+    expect(await rel.recent(false, ["0.0.1"])).toEqual([]);
     const tags = capability(t, "tags");
     expect(await tags.get("tested")).toBeNull();
     await tags.move("tested", a);

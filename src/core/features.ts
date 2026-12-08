@@ -32,6 +32,8 @@ export interface ReleasesFeature {
   versionLine: boolean;
   /** A non-draft prerelease counts as a published release (`source: "release"`). */
   prerelease: boolean;
+  /** Only releases with one of these tags count (`source: "release"`); empty: every release. */
+  tags: string[];
 }
 
 /** The former `features.samples`: now the `samples` example extension (docs/flows.md, "Extending the flow"). */
@@ -102,7 +104,7 @@ export type FeaturesDoc = { [K in FeatureName]?: boolean | Partial<NonNullable<F
 
 export const DEFAULTS: { [K in FeatureName]-?: NonNullable<Features[K]> } = {
   pullRequests: { branch: "flowee/{n}", checks: [], method: "merge", merger: "flow", deleteBranch: true },
-  releases: { source: "release", checks: [], skip: ["docs", "chore", "test"], hold: true, versionLine: true, prerelease: false },
+  releases: { source: "release", checks: [], skip: ["docs", "chore", "test"], hold: true, versionLine: true, prerelease: false, tags: [] },
   uiReview: { paths: [], addedFiles: [], addedLines: [], ignore: [] },
   dependencyTickets: { authors: ["dependabot[bot]", "renovate[bot]"], labels: [], repos: [] },
   securityAlertTickets: { labels: ["bug"], checkHours: 6 },

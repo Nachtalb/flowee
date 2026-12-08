@@ -486,12 +486,14 @@ class GitLabReleases implements Releases {
   constructor(private gl: GitLab) {}
 
   // GitLab has no prerelease flag: the option changes nothing here
-  async recent(_prerelease?: boolean): Promise<Release[]> {
-    const rs = await this.gl.req<{ tag_name: string; name: string | null; description: string | null; released_at: string; upcoming_release?: boolean; _links?: { self?: string } }[]>(
-      "GET",
-      `${this.gl.p}/releases?order_by=released_at&sort=desc&per_page=${RECENT_RELEASES + 10}`,
-      "the releases",
-    );
+  async recent(_prerelease?: boolean, tags: string[] = []): Promise<Release[]> {
+    type Gl = { tag_name: string; name: string | null; description: string | null; released_at: string; upcoming_release?: boolean; _links?: { self?: string } };
+    // listed tags are read one by one, so no number of other releases pushes them out of the list
+    const rs = tags.length
+      ? (await Promise.all([...new Set(tags)].map((t) => orNull(this.gl.req<Gl>("GET", `${this.gl.p}/releases/${enc(t)}`, `the release ${t}`)))))
+          .filter((r) => r !== null)
+          .sort((a, b) => Date.parse(b.released_at) - Date.parse(a.released_at))
+      : await this.gl.req<Gl[]>("GET", `${this.gl.p}/releases?order_by=released_at&sort=desc&per_page=${RECENT_RELEASES + 10}`, "the releases");
     return rs
       .filter((x) => !x.upcoming_release)
       .slice(0, RECENT_RELEASES)
