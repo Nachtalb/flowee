@@ -397,7 +397,12 @@ class GitLabMergeRequests implements PullRequests {
   }
 
   async open() {
-    return (await this.gl.pages<GlMr>(`${this.gl.p}/merge_requests?state=opened`, "the open merge requests")).map(mr);
+    const all = await this.gl.pages<GlMr>(`${this.gl.p}/merge_requests?state=opened`, "the open merge requests").catch((e) => {
+      if ([403, 404].includes((e as { gl?: number }).gl ?? 0))
+        throw new Fail(403, "forbidden", `The token may not read the merge requests, or the project does not exist; it needs at least the Reporter role there.`);
+      throw e;
+    });
+    return all.map(mr);
   }
 
   async create(head: string, base: string, title: string, body: string) {

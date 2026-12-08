@@ -6,7 +6,7 @@ import type { Secrets } from "../ports/secrets";
 import type { Store } from "../ports/store";
 import { parseCard } from "./card";
 import { BUILTIN, type Flow, type InputRule } from "./chart";
-import { type Repos, SLOT } from "./repos";
+import { type Repo, type Repos, SLOT } from "./repos";
 import { type Caller, type Ctx, check, fire, pick } from "./engine";
 import { codeView, untrustedQueue } from "./code";
 import { Webhooks } from "./events";
@@ -46,6 +46,8 @@ export class Flowee {
   readonly strip: (text: string) => string;
   /** The workspace's agents: the document's and those created with the project key. */
   readonly agents: Agents;
+  /** features.dependencyTickets.repos: never repositories of the workspace (no slot, no issues, no webhook). */
+  extras: Repo[] = [];
 
   constructor(
     public s: Settings,

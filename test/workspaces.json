@@ -369,6 +369,74 @@
     },
     {
       "flowee": 1,
+      "id": "depx",
+      "flow": {
+        "preset": "pr-release"
+      },
+      "features": {
+        "pullRequests": true,
+        "releases": {
+          "testedTag": "tested"
+        },
+        "dependencyTickets": {
+          "repos": [
+            "acme/companion",
+            "acme/sealed"
+          ]
+        }
+      },
+      "tracker": {
+        "type": "github",
+        "repos": [
+          "acme/depx"
+        ],
+        "token": "GITHUB_TOKEN"
+      },
+      "roles": [
+        {
+          "instance": "board",
+          "role": "board",
+          "secret": "DEPX_BOARD"
+        },
+        {
+          "instance": "dev1",
+          "role": "developer",
+          "secret": "DEPX_DEV1"
+        },
+        {
+          "instance": "tester",
+          "role": "tester",
+          "secret": "DEPX_TESTER"
+        },
+        {
+          "instance": "owner",
+          "role": "owner",
+          "secret": "DEPX_OWNER"
+        }
+      ],
+      "owners": [
+        {
+          "name": "Ann",
+          "tracker": "ann-dev",
+          "chat": "907"
+        }
+      ],
+      "chat": {
+        "type": "telegram",
+        "token": "TELEGRAM_BOT_TOKEN",
+        "webhookSecret": "TG_WEBHOOK_SECRET",
+        "chatId": "907"
+      },
+      "texts": {
+        "owner": "Ann",
+        "cardHeading": "For Ann"
+      },
+      "sync": {
+        "webhooks": "off"
+      }
+    },
+    {
+      "flowee": 1,
       "id": "suite",
       "flow": {
         "preset": "pr-release"

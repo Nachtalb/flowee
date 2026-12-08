@@ -85,6 +85,7 @@ project (https://docs.gitlab.com/user/permissions/):
 | `releases.checks` | pipelines and statuses of main's commits | **Reporter** (view commit status) |
 | `samples`, `uiReview` | files on main, a commit's diff | **Planner** (read the repository) |
 | `dependencyTickets` | list open merge requests, read one, file a ticket | **Planner** |
+| `dependencyTickets.repos` (each extra project, same token) | list open merge requests, read one and its pipelines; with `merge` there: merge, delete the branch. No issue is read or written there | **Reporter**; with `merge` there **Developer** or the role allowed to merge |
 | `securityAlertTickets` | none: GitLab has no equivalent Flowee reads (its vulnerability findings need Ultimate and another API); GitLab repositories of a workspace are skipped, a GitLab-only workspace is refused | — |
 | webhooks (`sync.webhooks`) | create, update, read and delete the project hook | **Maintainer** |
 

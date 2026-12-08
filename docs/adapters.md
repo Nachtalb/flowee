@@ -67,6 +67,7 @@ A fine-grained token limited to the workspace's repositories. The base flow need
 | `samples` | does a path exist on main | **Contents: read** |
 | `uiReview` | the files and lines of the ticket's commits | **Contents: read** |
 | `dependencyTickets` | list open pull requests, read one, file a ticket | **Pull requests: read**, **Issues: read and write** |
+| `dependencyTickets.repos` (each extra repository, same token) | list open pull requests, read one and its checks; with `merge` there: merge, delete the branch. No issue is read or written there | **Pull requests: read**, **Actions: read**, **Commit statuses: read**; with `merge` there **Pull requests: read and write**, **Contents: read and write**; without read access the owner is told once |
 | `securityAlertTickets` | list the open Dependabot alerts (cursor pages), read one, file a ticket | **Dependabot alerts: read** (classic: `security_events`, or `repo` for a private repository); without it the owner is told once and no ticket is filed |
 | `userFeedback` | labels only | (base) |
 | webhooks (`sync.webhooks`, docs/webhooks.md) | list, create, update and delete the repository's webhook | **Webhooks: read and write** (classic: `admin:repo_hook`); without it the workspace polls |

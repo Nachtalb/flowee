@@ -24,7 +24,7 @@ const FULL: Complete<Omit<WorkspaceDoc, "flow">> & { flow: { preset: string } } 
     releases: { source: "tag", tag: "stable", testedTag: "tested", checks: ["build"], skip: ["docs"], hold: true, versionLine: false, prerelease: true },
     samples: { root: "Samples/", notNeededLabel: "no sample" },
     uiReview: { paths: ["ui/**"], addedFiles: ["views/**"], addedLines: ["@Composable"], ignore: ["test/**"] },
-    dependencyTickets: { authors: ["dependabot[bot]"], labels: ["deps"] },
+    dependencyTickets: { authors: ["dependabot[bot]"], labels: ["deps"], repos: ["acme/companion"] },
     securityAlertTickets: { labels: ["bug", "security"], checkHours: 12 },
     userFeedback: { label: "user-report", role: "board", autoTriage: false },
     untrustedReports: { label: "feedback", role: "board" },
@@ -183,7 +183,7 @@ describe("export and import", () => {
     expect(r.export("shop")).toEqual(shop);
     const clash = { ...(workspaces.workspaces[1] as unknown as WorkspaceDoc), id: "third" };
     expect(() => r.import(clash)).toThrow("another workspace is bound to the same chat and topic");
-    expect(r.list().map((w) => w.id)).toEqual(["shop", "other", "multi", "viewer", "deps", "suite", "hooks", "hooks2", "alerts", "mixed", "mixrel", "hooksgl", "relmain", "branchy", "crew", "squad", "desk", "team", "duo", "fb", "keyed", "keyed2", "strict", "keyedpr"]);
+    expect(r.list().map((w) => w.id)).toEqual(["shop", "other", "multi", "viewer", "deps", "depx", "suite", "hooks", "hooks2", "alerts", "mixed", "mixrel", "hooksgl", "relmain", "branchy", "crew", "squad", "desk", "team", "duo", "fb", "keyed", "keyed2", "strict", "keyedpr"]);
     expect(() => r.importAll({ flowee: 1, workspaces: [shop, shop] })).toThrow("$.workspaces[1].id: 'shop' is used twice.");
     expect(r.list()).toHaveLength(workspaces.workspaces.length);
   });

@@ -9,6 +9,7 @@ import { type Chart, type FlowOptions, loadFlow } from "../src/core/chart";
 import { uiReasons } from "../src/core/code";
 import { type FeaturesDoc, prune, resolve } from "../src/core/features";
 import { GUARDS } from "../src/core/guards";
+import { housekeeping } from "../src/core/housekeeping";
 import type { FakeGitHub, FakeTelegram } from "./fake";
 import { FakeCode } from "./fake-code";
 import { call, claim, inFlow, setup, wipe } from "./helpers";
@@ -327,6 +328,116 @@ describe("dependency tickets and a developer who merges", () => {
     expect((await q("dev1", "handoff", { n: 1, comment: "Done." })).body.state).toBe("ready for testing");
     await q("tester", "next", {});
     expect((await q("tester", "pass", { n: 1, comment: "ok", build: sha, gates: { sha, ok: true } })).body.state).toBe("closed");
+  });
+});
+
+describe("dependency tickets of extra repositories (dependencyTickets.repos)", () => {
+  let ws: FakeGitHub;
+  let comp: FakeGitHub;
+  let sealed: FakeGitHub;
+  let wsCode: FakeCode;
+  let compCode: FakeCode;
+  let ztg: FakeTelegram;
+  let seen: Record<string, string[]>;
+  const z = (who: string, cmd: string, body?: unknown) => call(who, cmd, body, undefined, "z");
+  const log = (gh: FakeGitHub, name: string) => {
+    const h = gh.handle.bind(gh);
+    seen[name] = [];
+    gh.handle = (req: Request) => (seen[name].push(`${req.method} ${new URL(req.url).pathname}${new URL(req.url).search}`), h(req));
+  };
+  const notices = () => ztg.calls.filter((c) => c.method.startsWith("send") && JSON.stringify(c.params).includes("Dependency pull requests of")).length;
+  beforeEach(async () => {
+    const fx = setup();
+    ({ depx: ws, companion: comp, sealed, tg: ztg } = fx);
+    wsCode = new FakeCode(ws);
+    compCode = new FakeCode(comp);
+    new FakeCode(sealed);
+    seen = {};
+    log(ws, "ws");
+    log(comp, "comp");
+    log(fx.gh, "other");
+    await wipe("depx");
+  });
+
+  it("files one ticket in the first repository per dependency pull request there, once; nothing is listed outside the first repository's listing", async () => {
+    ws.commit("feat: base");
+    compCode.push("dependabot/npm/x-2");
+    compCode.pr("dependabot/npm/x-2", "Bump x from 1 to 2", "dependabot[bot]");
+    compCode.pr("someone/else", "Not a bump", "ann");
+    await cron("depx");
+    await cron("depx");
+    expect([...ws.issues.values()].map((i) => [i.title, i.labels.map((l) => l.name), i.body])).toEqual([
+      [
+        "deps(acme/companion): Bump x from 1 to 2 (acme/companion#1001)",
+        ["needs triage"],
+        "Pull request: acme/companion#1001\n\nhttps://github.com/acme/companion/pull/1001\n\n## Acceptance\n- the pull request is merged with its checks green\n- the app still works with the new version",
+      ],
+    ]);
+    expect(comp.writes).toEqual([]);
+    expect(seen.comp.every((x) => x.startsWith("GET /repos/acme/companion/pulls"))).toBe(true);
+    const before = seen.comp.length;
+    await inFlow((f) => housekeeping(f, []), "depx");
+    expect(seen.comp.length).toBe(before);
+  });
+
+  it("show prints the extra pull request; merge needs its checks green there; handoff needs it merged; the tester takes it to closed", async () => {
+    const base = ws.commit("feat: base");
+    // the fakes number commits per repository: the companion's merge commit must not share a sha with the workspace's
+    comp.commit("feat: companion base");
+    comp.commit("feat: companion more");
+    const head = compCode.push("dependabot/npm/x-2");
+    compCode.pr("dependabot/npm/x-2", "Bump x from 1 to 2", "dependabot[bot]");
+    await cron("depx");
+    const n = 1;
+    expect((await z("board", "triage", { n, comment: "Merge it." })).body.state).toBe("ready");
+    expect((await z("dev1", "next", {})).body.ticket).toMatchObject({ n, state: "in development" });
+    expect((await call("dev1", `show?n=${n}`, undefined, undefined, "z")).body.pull).toEqual({ number: 1001, url: "https://github.com/acme/companion/pull/1001", state: "open", head, checks: "none" });
+    expect((await z("dev1", "handoff", { n, comment: "Done." })).body).toMatchObject({ error: "not_merged", message: "Pull request acme/companion#1001 of #1 is not merged yet; merge it first." });
+    expect((await z("dev1", "merge", { n })).body).toMatchObject({ error: "checks_pending", message: `No checks reported on ${head.slice(0, 7)} yet; wait and try again.` });
+    compCode.checks.set(head, [{ name: "build", status: "in_progress", conclusion: null }]);
+    expect((await z("dev1", "merge", { n })).body).toMatchObject({ error: "checks_pending", message: `Checks of ${head.slice(0, 7)} are not done yet: build (in progress); wait and try again.` });
+    compCode.checks.set(head, [{ name: "build", status: "completed", conclusion: "failure" }]);
+    expect((await z("dev1", "merge", { n })).body).toMatchObject({ error: "checks_failed", message: `Checks failed on ${head.slice(0, 7)}: build (failure); fix them first.` });
+    compCode.green(head);
+    const merged = (await z("dev1", "merge", { n })).body.merged as string;
+    expect(merged).not.toBe(base);
+    expect(comp.main.at(-1)).toEqual({ sha: merged, message: "Bump x from 1 to 2" });
+    expect(compCode.merged).toEqual([{ number: 1001, method: "merge", title: "Bump x from 1 to 2" }]);
+    expect(compCode.branches.has("dependabot/npm/x-2")).toBe(false);
+    expect(ws.main.map((c) => c.sha)).toEqual([base]);
+    expect((await z("dev1", "handoff", { n, comment: "Done." })).body.state).toBe("ready for testing");
+    expect(ws.last(n)).toBe(`Developer: Done.\n\nPull request: acme/companion#1001, merged as ${merged.slice(0, 7)}`);
+    expect((await z("tester", "next", {})).body.ticket).toMatchObject({ n, state: "testing" });
+    expect((await z("tester", "pass", { n, comment: "ok", build: base, gates: { sha: base, ok: true } })).body.state).toBe("closed");
+    expect(wsCode.tags.get("tested")).toBe(base);
+    await inFlow((f) => expect(f.rows("SELECT * FROM handed")).toEqual([]), "depx");
+    expect(seen.ws.filter((x) => x.includes(merged))).toEqual([]);
+  });
+
+  it("a body naming an unlisted repository is no dependency ticket: nothing is read there", async () => {
+    ws.add({ number: 1, state_label: "in development", body: "Pull request: other/repo#3\n\n## Acceptance\n- works" });
+    await claim(1, "dev1", "developer", Date.now(), "depx");
+    expect((await call("dev1", "show?n=1", undefined, undefined, "z")).body).toMatchObject({ branch: "flowee/1", pull: null });
+    expect((await z("dev1", "handoff", { n: 1, comment: "Done." })).body).toMatchObject({ error: "no_pull_request", message: "No open pull request for #1 from flowee/1; push the branch and run pr first." });
+    expect([...seen.other, ...seen.comp].filter((x) => x.includes("other/repo"))).toEqual([]);
+  });
+
+  it("an extra repository that cannot be read: the other extras and the workspace's own still file, the owner is told once until a read works", async () => {
+    ws.commit("feat: base");
+    wsCode.push("dependabot/npm/y-2");
+    wsCode.pr("dependabot/npm/y-2", "Bump y from 1 to 2", "dependabot[bot]");
+    compCode.push("dependabot/npm/x-2");
+    compCode.pr("dependabot/npm/x-2", "Bump x from 1 to 2", "dependabot[bot]");
+    sealed.fail = () => 404;
+    await cron("depx");
+    await cron("depx");
+    expect([...ws.issues.values()].map((i) => i.title)).toEqual(["deps: Bump y from 1 to 2 (PR #1001)", "deps(acme/companion): Bump x from 1 to 2 (acme/companion#1001)"]);
+    expect(notices()).toBe(1);
+    sealed.fail = undefined;
+    await cron("depx");
+    sealed.fail = () => 403;
+    await cron("depx");
+    expect(notices()).toBe(2);
   });
 });
 

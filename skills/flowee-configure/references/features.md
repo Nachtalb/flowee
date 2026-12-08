@@ -58,6 +58,7 @@ refused.
 | `features.dependencyTickets` | `true` or object | on in both starting points | The cron files one ticket per open pull request of these authors (Dependabot or Renovate: `deps: <title> (PR #p)`, body `Pull request: #p`); its hand-off needs that pull request merged. Leave it out on a tracker without pull requests. |
 | `features.dependencyTickets.authors` | array | `["dependabot[bot]", "renovate[bot]"]` | Pull request authors. |
 | `features.dependencyTickets.labels` | array | `[]` | Labels the ticket gets (e.g. `not file related`). |
+| `features.dependencyTickets.repos` | array | `[]` | Extra repositories (`owner/name`; GitLab: `group/subgroup/project`) that are not repositories of the workspace, on its tracker kind, API and `tracker.token`: each open pull request of `authors` there becomes one ticket in the workspace's first repository, `deps(<repo>): <title> (<repo>#p)`, body `Pull request: <repo>#p`; `show`, `merge` and `handoff` act on that pull request there. No issue is read or written and no webhook registered there. Refused: a path of another kind, a duplicate, a repository of the workspace. |
 | `features.securityAlertTickets` | `true` or object | off | Every open security alert of a repository (GitHub: Dependabot alerts) becomes one ticket in the first state (`security: <package> (<severity>): <summary> (alert #a)`, body `Security alert: #a`), never twice: a `dependabot_alert` delivery files a new one at once, a check of every open alert every `checkHours` catches the rest. A fixed or dismissed alert changes nothing; its ticket stays as it is. Needs the token permission **Dependabot alerts: read**; without it the owner is told once. GitLab repositories are skipped. |
 | `features.securityAlertTickets.labels` | array | `["bug"]` | Labels the ticket gets besides the first state's. |
 | `features.securityAlertTickets.checkHours` | integer 1–168 | `6` | Hours between two checks of every open alert per repository. |
@@ -95,6 +96,7 @@ A fine-grained token limited to the workspace's repositories. The base flow need
 | `builtin:samples` (extension) | does a path exist on main | **Contents: read** |
 | `uiReview` | the files and lines of the ticket's commits | **Contents: read** |
 | `dependencyTickets` | list open pull requests, read one, file a ticket | **Pull requests: read**, **Issues: read and write** |
+| `dependencyTickets.repos` (each extra repository, same token) | list open pull requests, read one and its checks; with `merge` there: merge, delete the branch. No issue is read or written there | **Pull requests: read**, **Actions: read**, **Commit statuses: read**; with `merge` there **Pull requests: read and write**, **Contents: read and write**; without read access the owner is told once |
 | `securityAlertTickets` | list the open Dependabot alerts, read one, file a ticket | **Dependabot alerts: read** (classic: `security_events`, or `repo` for a private repository); without it the owner is told once |
 | `userFeedback` | labels only | (base) |
 

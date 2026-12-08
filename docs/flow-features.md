@@ -106,6 +106,7 @@ replaces the switch.
 |---|---|
 | On in both starting points. The cron files one ticket per open pull request of `authors` (default `dependabot[bot]` and `renovate[bot]`, Dependabot or Renovate): `deps: <title> (PR #p)`, body `Pull request: #p`, labels `labels` | `fileDependencyTickets` |
 | The developer merges it (`merge`, checks green) and hands it off; `handoff` needs it merged | `isDependencyTicket`, `merged` |
+| `repos`: extra repositories outside the workspace (same tracker kind, API and token). Their open pull requests of `authors` are listed with the first repository's listing and each becomes a ticket there: `deps(<repo>): <title> (<repo>#p)`, body `Pull request: <repo>#p`. `show`, `merge` (the pull request's own title as subject, checks green there) and `handoff` act on the pull request in its repository; its merge commit is never looked for in the workspace's repositories (tested tag, versions). No issue, webhook, mirror or `queue` there; a repository the token cannot read is logged and the owner told once | `fileDependencyTickets`, `depOf` |
 
 ## `securityAlertTickets`: one ticket per open security alert
 

@@ -12,7 +12,7 @@ import type { Flowee, Ticket } from "./service";
 import { fill } from "./text";
 
 const s7 = (s: string) => s.slice(0, 7);
-const DEP = /^Pull request: #(\d+)\s*$/m;
+const DEP = /^Pull request: ([\w.\/-]+)?#(\d+)\s*$/m;
 const vars = (c: Ctx) => (c.data.vars ??= {}) as Record<string, string>;
 const local = (f: Flowee, id: number) => f.tracker.at(id);
 const suffixOf = (f: Flowee, n: number) => fill(f.flow.options.commitSuffix, { n });
@@ -20,15 +20,27 @@ const suffixOf = (f: Flowee, n: number) => fill(f.flow.options.commitSuffix, { n
 /** The ticket's branch (feature pullRequests). */
 export const branchOf = (f: Flowee, id: number) => fill(f.s.features.pullRequests?.branch ?? "flowee/{n}", { n: local(f, id).n });
 
-const isDependency = (i: Issue) => DEP.test(i.body ?? "");
+/** The pull request a dependency ticket's body names: in a listed extra repository, else in the ticket's own. */
+function depOf(f: Flowee, t: Ticket): { repo: Repo; number: number } | null {
+  const m = DEP.exec(t.issue.body ?? "");
+  const repo = m && (m[1] ? f.extras.find((r) => r.repo === m[1]) : local(f, t.n).repo);
+  return m && repo ? { repo, number: Number(m[2]) } : null;
+}
+
+/** The extra repository of a dependency ticket's pull request, undefined for a pull request of the workspace. */
+const extraOf = (f: Flowee, t: Ticket) => f.extras.find((r) => r === depOf(f, t)?.repo);
+/** The repository of the ticket's pull request. */
+const pullRepo = (f: Flowee, t: Ticket) => depOf(f, t)?.repo ?? local(f, t.n).repo;
+/** A pull request as messages name it: `#p`, `<repo>#p` in an extra repository. */
+const pullName = (f: Flowee, t: Ticket, n: number) => `${extraOf(f, t)?.repo ?? ""}#${n}`;
 
 /** The ticket's pull request: the one its body names (a dependency ticket), else the one from its branch. */
 async function pullOf(c: Ctx): Promise<PullRequest | null> {
   if (c.data.pull !== undefined) return c.data.pull as PullRequest | null;
   const { repo } = local(c.f, c.t.n);
-  const dep = DEP.exec(c.t.issue.body ?? "");
+  const dep = depOf(c.f, c.t);
   let p: PullRequest | null = null;
-  if (dep) p = await capability(repo.tracker, "pulls").get(Number(dep[1]));
+  if (dep) p = await capability(dep.repo.tracker, "pulls").get(dep.number);
   else if (c.f.s.features.pullRequests) p = await capability(repo.tracker, "pulls").forBranch(branchOf(c.f, c.t.n));
   c.data.pull = p;
   return p;
@@ -160,8 +172,8 @@ export const CODE_GUARDS: Record<string, Guard> = {
     async run(c) {
       const p = await pullOf(c);
       if (!p || p.state !== "open")
-        throw new Fail(422, "no_pull_request", `No open pull request for ${c.f.label(c.t.n)}${isDependency(c.t.issue) ? "" : ` from ${branchOf(c.f, c.t.n)}`}; push the branch and run pr first.`);
-      vars(c).pull = `#${p.number} at ${s7(p.headSha)}`;
+        throw new Fail(422, "no_pull_request", `No open pull request for ${c.f.label(c.t.n)}${depOf(c.f, c.t) ? "" : ` from ${branchOf(c.f, c.t.n)}`}; push the branch and run pr first.`);
+      vars(c).pull = `${pullName(c.f, c.t, p.number)} at ${s7(p.headSha)}`;
       return true;
     },
   },
@@ -170,7 +182,7 @@ export const CODE_GUARDS: Record<string, Guard> = {
     async run(c) {
       const p = await pullOf(c);
       if (!p) throw new Fail(422, "no_pull_request", `${c.f.label(c.t.n)} has no pull request to check.`);
-      requireGreen(await checksOf(c.f, local(c.f, c.t.n).repo, p.headSha, c.f.s.features.pullRequests?.checks ?? []), p.headSha);
+      requireGreen(await checksOf(c.f, pullRepo(c.f, c.t), p.headSha, c.f.s.features.pullRequests?.checks ?? []), p.headSha);
       return true;
     },
   },
@@ -179,19 +191,24 @@ export const CODE_GUARDS: Record<string, Guard> = {
     async run(c) {
       const p = await pullOf(c);
       if (!p || p.state !== "merged" || !p.mergeSha)
-        throw new Fail(422, "not_merged", `${p ? `Pull request #${p.number}` : "The pull request"} of ${c.f.label(c.t.n)} is not merged yet; merge it first.`);
-      c.f.db.exec("INSERT OR IGNORE INTO handed VALUES (?, ?)", c.t.n, p.mergeSha);
-      c.data.commits = [p.mergeSha];
-      vars(c).pull = `#${p.number}, merged as ${s7(p.mergeSha)}`;
+        throw new Fail(422, "not_merged", `${p ? `Pull request ${pullName(c.f, c.t, p.number)}` : "The pull request"} of ${c.f.label(c.t.n)} is not merged yet; merge it first.`);
+      const extra = extraOf(c.f, c.t);
+      // an extra repository's merge commit is no commit of the workspace: kept apart from `handed`
+      if (extra) setMeta(c.f, `deps:handed:${c.t.n}`, `${extra.repo}@${p.mergeSha}`);
+      else {
+        c.f.db.exec("INSERT OR IGNORE INTO handed VALUES (?, ?)", c.t.n, p.mergeSha);
+        c.data.commits = [p.mergeSha];
+      }
+      vars(c).pull = `${pullName(c.f, c.t, p.number)}, merged as ${s7(p.mergeSha)}`;
       return true;
     },
   },
-  isDependencyTicket: { kind: "selector", run: (c) => isDependency(c.t.issue) },
+  isDependencyTicket: { kind: "selector", run: (c) => !!depOf(c.f, c.t) },
   buildTested: {
     kind: "check",
     async run(c, p) {
       const build = String(c.input.build);
-      const pr = c.f.s.features.pullRequests?.merger === "flow" && !isDependency(c.t.issue) ? await pullOf(c) : null;
+      const pr = c.f.s.features.pullRequests?.merger === "flow" && !depOf(c.f, c.t) ? await pullOf(c) : null;
       if (pr?.state === "open") {
         const t = local(c.f, c.t.n).repo.tracker;
         if (p.contains !== false && !(await t.contains(pr.headSha, build)))
@@ -225,7 +242,7 @@ export const CODE_GUARDS: Record<string, Guard> = {
       const { repo } = local(c.f, c.t.n);
       const pr = c.f.s.features.pullRequests ? await pullOf(c) : null;
       let changes: Change[];
-      if (pr?.state === "open") changes = await capability(repo.tracker, "pulls").files(pr.number);
+      if (pr?.state === "open") changes = await capability(pullRepo(c.f, c.t).tracker, "pulls").files(pr.number);
       else {
         changes = [];
         for (const s of await ticketShas(c.f, c.t)) changes.push(...(await capability(repo.tracker, "branches").changes(s)));
@@ -332,13 +349,15 @@ export const CODE_ACTIONS: Record<string, Action> = {
   async mergePull(c) {
     const p = await pullOf(c);
     if (!p || p.state !== "open") return;
-    const { repo, n } = local(c.f, c.t.n);
+    const { n } = local(c.f, c.t.n);
+    const extra = extraOf(c.f, c.t);
+    const repo = pullRepo(c.f, c.t);
     const pr = c.f.s.features.pullRequests;
     const sfx = suffixOf(c.f, n);
-    const subject = p.title.trimEnd().endsWith(sfx.trim()) ? p.title : `${p.title}${sfx}`;
+    const subject = extra || p.title.trimEnd().endsWith(sfx.trim()) ? p.title : `${p.title}${sfx}`;
     const sha = await capability(repo.tracker, "pulls").merge(p.number, pr?.method ?? "merge", subject);
     if (pr?.deleteBranch ?? true) await capability(repo.tracker, "branches").remove(p.head);
-    c.f.db.exec("INSERT OR IGNORE INTO handed VALUES (?, ?)", c.t.n, sha);
+    if (!extra) c.f.db.exec("INSERT OR IGNORE INTO handed VALUES (?, ?)", c.t.n, sha);
     c.data.pull = { ...p, state: "merged", mergeSha: sha };
     vars(c).merge = s7(sha);
     c.out.merged = sha;
@@ -361,13 +380,13 @@ export const CODE_ACTIONS: Record<string, Action> = {
 
 /** What `show` adds for the code features: the branch, the pull request and its checks. */
 export async function codeView(f: Flowee, t: Ticket): Promise<Record<string, unknown>> {
-  const dep = isDependency(t.issue);
+  const dep = depOf(f, t);
   if (!f.s.features.pullRequests && !(dep && f.s.features.dependencyTickets)) return {};
   const c = f.ctx({ instance: "", role: "" }, t, "show");
   const p = await pullOf(c);
   const out: Record<string, unknown> = dep ? {} : { branch: branchOf(f, t.n) };
   if (p) {
-    const v = p.state === "open" ? await checksOf(f, local(f, t.n).repo, p.headSha, f.s.features.pullRequests?.checks ?? []) : null;
+    const v = p.state === "open" ? await checksOf(f, pullRepo(f, t), p.headSha, f.s.features.pullRequests?.checks ?? []) : null;
     out.pull = { number: p.number, url: p.url, state: p.state, head: p.headSha, ...(v ? { checks: v.state, ...(v.detail ? { waiting: v.detail } : {}) } : {}) };
   } else out.pull = null;
   return out;
@@ -446,6 +465,24 @@ export async function fileDependencyTickets(f: Flowee, repos: Repo[] = f.tracker
     if (!pulls) continue;
     for (const p of await pulls.open()) await fileDependencyTicket(f, repo, p);
   }
+  // the extra repositories ride on the first repository's listing: their tickets are filed there
+  if (!repos.includes(f.tracker.list[0])) return;
+  for (const repo of f.extras) {
+    const key = `deps:denied:${repo.repo}`;
+    let open: PullRequest[];
+    try {
+      open = await capability(repo.tracker, "pulls").open();
+      f.db.exec("DELETE FROM meta WHERE k = ?", key);
+    } catch (e) {
+      console.warn(`Pull requests of ${repo.repo} cannot be read: ${(e as Error).message}`);
+      if (e instanceof Fail && ["forbidden", "not_found"].includes(e.code) && !metaOf(f, key)) {
+        setMeta(f, key, String(f.clock.now()));
+        await f.envoy?.notice?.(`Dependency pull requests of ${repo.repo} cannot become tickets: ${e.message}`).catch((x) => console.warn("deps notice", x));
+      }
+      continue;
+    }
+    for (const p of open) await fileDependencyTicket(f, repo, p);
+  }
 }
 
 /** The dependency ticket of one pull request, when its author is configured and it has none yet. */
@@ -454,9 +491,12 @@ export async function fileDependencyTicket(f: Flowee, repo: Repo, p: PullRequest
   const key = `deps:${repo.repo}#${p.number}`;
   if (!d || p.state !== "open" || !d.authors.includes(p.author) || f.rows("SELECT 1 FROM meta WHERE k = ?", key).length) return;
   const m = f.flow.meta(f.flow.initial);
-  const title = `deps: ${p.title}`.slice(0, 100) + ` (PR #${p.number})`;
-  const body = `Pull request: #${p.number}\n\n${p.url}\n\n## Acceptance\n- the pull request is merged with its checks green\n- the app still works with the new version`;
-  const i = await f.tracker.createIn(repo, title, body, [...(m.label ? [m.label] : []), ...d.labels]);
+  // a pull request of an extra repository: named with its path, filed in the workspace's first repository
+  const extra = f.extras.includes(repo);
+  const at = extra ? repo.repo : "";
+  const title = `deps${extra ? `(${at})` : ""}: ${p.title}`.slice(0, 100) + (extra ? ` (${at}#${p.number})` : ` (PR #${p.number})`);
+  const body = `Pull request: ${at}#${p.number}\n\n${p.url}\n\n## Acceptance\n- the pull request is merged with its checks green\n- the app still works with the new version`;
+  const i = await f.tracker.createIn(extra ? f.tracker.list[0] : repo, title, body, [...(m.label ? [m.label] : []), ...d.labels]);
   f.entered(i.n, f.flow.initial);
   if (m.status && f.tracker.board) await f.tracker.board.setStatus(i, m.status);
   f.db.exec("INSERT OR REPLACE INTO meta VALUES (?, ?)", key, String(i.n));

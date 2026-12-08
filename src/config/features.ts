@@ -56,6 +56,7 @@ export const FEATURES_SCHEMA: S = {
     dependencyTickets: feature("One ticket per open dependency pull request (Dependabot or Renovate); the developer merges it green.", {
       authors: strs("Pull request authors whose pull requests become tickets.", { default: ["dependabot[bot]", "renovate[bot]"], minItems: 1 }),
       labels: strs("Labels the filed ticket gets.", { default: [] }),
+      repos: strs("Repositories outside the workspace (its tracker kind and token) whose dependency pull requests become tickets in its first repository.", { default: [] }),
     }),
     securityAlertTickets: feature("One ticket per open security alert of a repository (GitHub: Dependabot alerts), filed in the first state, never twice.", {
       labels: strs("Labels the filed ticket gets besides the first state's.", { default: ["bug"] }),
@@ -107,6 +108,14 @@ export function featureProblems(d: WorkspaceDoc, raw: { chart: Chart; options: F
     } catch {
       errs.push(`$.features.uiReview.addedLines[${i}]: '${x}' is no regular expression.`);
     }
+  });
+  const kind = d.tracker.type ?? "github";
+  const own = new Set(d.tracker.repos.filter((r) => typeof r === "string" || (r.type ?? kind) === kind).map((r) => (typeof r === "string" ? r : r.repo)));
+  f.dependencyTickets?.repos.forEach((x, i, all) => {
+    const at = `$.features.dependencyTickets.repos[${i}]: '${x}'`;
+    if (!TRACKER_KINDS[kind].repo.test(x)) errs.push(`${at} is no ${TRACKER_KINDS[kind].name} repository (${TRACKER_KINDS[kind].repoForm}).`);
+    else if (all.indexOf(x) !== i) errs.push(`${at} is listed twice.`);
+    else if (own.has(x)) errs.push(`${at} is a repository of the workspace; its pull requests become tickets already.`);
   });
   const t = f.userFeedback;
   const key = d.features?.userFeedback === undefined && d.features?.untrustedReports ? "untrustedReports" : "userFeedback";

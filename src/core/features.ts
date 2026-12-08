@@ -58,6 +58,8 @@ export interface DependencyTicketsFeature {
   authors: string[];
   /** Labels the filed ticket gets besides the initial state's. */
   labels: string[];
+  /** Repositories outside the workspace whose dependency pull requests become tickets in its first repository. */
+  repos: string[];
 }
 
 export interface SecurityAlertTicketsFeature {
@@ -102,7 +104,7 @@ export const DEFAULTS: { [K in FeatureName]-?: NonNullable<Features[K]> } = {
   pullRequests: { branch: "flowee/{n}", checks: [], method: "merge", merger: "flow", deleteBranch: true },
   releases: { source: "release", checks: [], skip: ["docs", "chore", "test"], hold: true, versionLine: true, prerelease: false },
   uiReview: { paths: [], addedFiles: [], addedLines: [], ignore: [] },
-  dependencyTickets: { authors: ["dependabot[bot]", "renovate[bot]"], labels: [] },
+  dependencyTickets: { authors: ["dependabot[bot]", "renovate[bot]"], labels: [], repos: [] },
   securityAlertTickets: { labels: ["bug"], checkHours: 6 },
   userFeedback: { label: "feedback", role: "board", autoTriage: true },
 };

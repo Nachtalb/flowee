@@ -119,7 +119,12 @@ export class GitHubPulls implements PullRequests {
   async open() {
     const out: PullRequest[] = [];
     for (let page = 1; ; page++) {
-      const batch = await this.gh.req<GhPull[]>("GET", `${this.gh.r}/pulls?state=open&per_page=100&page=${page}`, "the open pull requests");
+      const batch = await this.gh.req<GhPull[]>("GET", `${this.gh.r}/pulls?state=open&per_page=100&page=${page}`, "the open pull requests").catch((e) => {
+        // a fine-grained token without the repository is answered 404, like a repository that does not exist
+        if ([403, 404].includes((e as { gh?: number }).gh ?? 0))
+          throw new Fail(403, "forbidden", `The token may not read the pull requests, or the repository does not exist; it needs the repository permission "Pull requests: read" there.`);
+        throw e;
+      });
       out.push(...batch.map(pull));
       if (batch.length < 100) return out;
     }

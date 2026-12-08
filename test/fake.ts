@@ -288,7 +288,11 @@ export function install() {
   const keyed2 = new FakeGitHub("acme/keyed2");
   const strict = new FakeGitHub("acme/strict");
   const keyedpr = new FakeGitHub("acme/keyedpr");
-  const repos = [gh2, app, lib, viewer, deps, web, api, mixweb, relweb, hk, hk2, alerts, relmain, branchy, crew, squad, desk, team, duo, fb, keyed, keyed2, strict, keyedpr];
+  // depx and the extra repositories of its dependency tickets (features.dependencyTickets.repos)
+  const depx = new FakeGitHub("acme/depx");
+  const companion = new FakeGitHub("acme/companion");
+  const sealed = new FakeGitHub("acme/sealed");
+  const repos = [gh2, app, lib, viewer, deps, web, api, mixweb, relweb, hk, hk2, alerts, relmain, branchy, crew, squad, desk, team, duo, fb, keyed, keyed2, strict, keyedpr, depx, companion, sealed];
   // GitLab projects on gitlab.com (gl, and those of the mixed workspaces) and on a self-managed instance (glself)
   const gl = new FakeGitLab();
   const glmix = new FakeGitLab("acme/backend/api", 501);
@@ -310,5 +314,5 @@ export function install() {
     if (host === "paste.example") return paste.handle(req);
     throw new Error(`unexpected fetch ${req.url}`);
   }) as typeof fetch;
-  return { gh, gh2, app, lib, viewer, deps, web, api, mixweb, relweb, hk, hk2, alerts, relmain, branchy, crew, squad, desk, team, duo, fb, keyed, keyed2, strict, keyedpr, gl, glmix, glrel, glself, glhk, tg, paste };
+  return { gh, gh2, app, lib, viewer, deps, web, api, mixweb, relweb, hk, hk2, alerts, relmain, branchy, crew, squad, desk, team, duo, fb, keyed, keyed2, strict, keyedpr, depx, companion, sealed, gl, glmix, glrel, glself, glhk, tg, paste };
 }

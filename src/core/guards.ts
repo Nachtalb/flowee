@@ -75,7 +75,7 @@ export const GUARDS: Record<string, Guard> = {
   handedOff: {
     kind: "check",
     run(c) {
-      if (!c.f.db.rows("SELECT 1 FROM handed WHERE n = ? LIMIT 1", c.t.n).length)
+      if (!c.f.db.rows("SELECT 1 FROM handed WHERE n = ? UNION SELECT 1 FROM meta WHERE k = ? LIMIT 1", c.t.n, `deps:handed:${c.t.n}`).length)
         throw new Fail(422, "no_commits", `${c.f.label(c.t.n)} was never handed off; there is nothing to test, use rework.`);
       return true;
     },

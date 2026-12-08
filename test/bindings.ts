@@ -20,6 +20,7 @@ export const bindings: Record<string, string> = {
   ...Object.fromEntries(who.map((w) => [`MIXR_${w.toUpperCase()}`, hash(`y-${w}`)])),
   ...Object.fromEntries([...who, "sampler"].map((w) => [`VIEWER_${w.toUpperCase()}`, hash(`p-${w}`)])),
   ...Object.fromEntries(who.map((w) => [`DEPS_${w.toUpperCase()}`, hash(`q-${w}`)])),
+  ...Object.fromEntries(who.map((w) => [`DEPX_${w.toUpperCase()}`, hash(`z-${w}`)])),
   ...Object.fromEntries(who.map((w) => [`SUITE_${w.toUpperCase()}`, hash(`u-${w}`)])),
   ...Object.fromEntries(who.map((w) => [`HOOKS_${w.toUpperCase()}`, hash(`h-${w}`)])),
   ...Object.fromEntries(who.map((w) => [`RELMAIN_${w.toUpperCase()}`, hash(`r-${w}`)])),

@@ -96,6 +96,7 @@ read**, **Contents: read**. A `tracker.project` board needs a classic token with
 | `samples` | **Contents: read** |
 | `uiReview` | **Contents: read** (with pull requests: **Pull requests: read**) |
 | `dependencyTickets` | **Pull requests: read**, **Issues: read and write** |
+| `dependencyTickets.repos` (on each extra repository; no issue is written there) | **Pull requests: read**, **Actions: read**, **Commit statuses: read**; with `merge` there **Pull requests: read and write**, **Contents: read and write** |
 | `securityAlertTickets` | **Dependabot alerts: read** (classic: `security_events`, or `repo` for a private repository) |
 | `userFeedback` | (base) |
 | webhooks (`sync.webhooks: auto`, the default) | **Webhooks: read and write** (Flowee registers the hook itself; without it the workspace polls) |
@@ -111,6 +112,7 @@ A project access token (one project; Premium on gitlab.com) or a personal access
 | base flow (issues, labels, notes, commits) | **Planner** (or Reporter) |
 | `pullRequests` | **Developer**; merging into a protected main: a role allowed to merge there (default **Maintainer**) |
 | `releases`, `samples`, `uiReview`, `dependencyTickets` | **Planner** |
+| `dependencyTickets.repos` (each extra project; no issue is written there) | **Reporter** (merge requests and pipelines); with `merge` there **Developer** or the role allowed to merge |
 | `releases.testedTag` | **Developer** (a protected tag: a role allowed to create it) |
 | `releases.checks` | **Reporter** (commit statuses) |
 | webhooks (`sync.webhooks`) | **Maintainer** |

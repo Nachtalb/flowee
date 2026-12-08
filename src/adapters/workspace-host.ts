@@ -295,6 +295,14 @@ export function build(doc: WorkspaceDoc, env: Env, store: Store, secrets: Secret
     store,
   );
   const flow = new Flowee(s, tracker, store, clock, secrets);
+  const kind = doc.tracker.type ?? "github";
+  flow.extras = (s.features.dependencyTickets?.repos ?? []).map((repo) => ({
+    alias: repo,
+    repo,
+    branch: "",
+    slot: -1,
+    tracker: TRACKERS[kind].make({ repo, api: doc.tracker.api, token: secrets.get(doc.tracker.token), tokenName: doc.tracker.token, notPlannedLabel: doc.tracker.notPlannedLabel }),
+  }));
   if (env.FLOWEE_KEY) {
     const key = vaultKey(env.FLOWEE_KEY);
     flow.events.vault = { seal: async (v) => seal(await key, v), unseal: async (v) => unseal(await key, v) };

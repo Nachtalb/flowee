@@ -1,6 +1,6 @@
 // Feature switches: terms, pruning a tagged chart, and the workspace document's feature rules.
 import { describe, expect, it } from "vitest";
-import { flowOf } from "../src/config/presets";
+import { FLOW, flowOf } from "../src/config/presets";
 import { featureProblems } from "../src/config/features";
 import { validate } from "../src/config/schema";
 import type { Chart, FlowOptions } from "../src/core/chart";
@@ -95,6 +95,24 @@ describe("the workspace document's features", () => {
     // any flow has it; a mixed workspace needs one tracker with alerts
     expect(featureProblems(doc({ securityAlertTickets: true }) as never, t, { github: ["branches"] })).toEqual(["$.features.securityAlertTickets: the tracker 'github' cannot do security alerts."]);
     expect(featureProblems(doc({ securityAlertTickets: true }) as never, t, { github: ["alerts"] })).toEqual([]);
+  });
+
+  it("refuse an extra dependency repository that is no repository path of the tracker kind, listed twice or the workspace's own", () => {
+    const deps = (repos: string[], tracker: unknown = base.tracker) => featureProblems({ ...doc({ dependencyTickets: { repos } }, { preset: "trunk" }), tracker } as never, FLOW);
+    expect(deps(["acme/companion", "acme/tools"])).toEqual([]);
+    expect(validate(doc({ dependencyTickets: { repos: ["acme/companion"] } }, { preset: "trunk" }))).toEqual([]);
+    expect(deps(["companion", "acme/companion", "acme/companion", "acme/widget"])).toEqual([
+      "$.features.dependencyTickets.repos[0]: 'companion' is no GitHub repository (owner/name).",
+      "$.features.dependencyTickets.repos[2]: 'acme/companion' is listed twice.",
+      "$.features.dependencyTickets.repos[3]: 'acme/widget' is a repository of the workspace; its pull requests become tickets already.",
+    ]);
+    expect(deps(["acme/a/b"])).toEqual(["$.features.dependencyTickets.repos[0]: 'acme/a/b' is no GitHub repository (owner/name)."]);
+    const gitlab = { type: "gitlab", repos: ["acme/backend/api"], token: "GITLAB_TOKEN" };
+    expect(deps(["acme/backend/companion", "acme/sub/group/lib"], gitlab)).toEqual([]);
+    expect(deps(["companion", "acme/backend/api"], gitlab)).toEqual([
+      "$.features.dependencyTickets.repos[0]: 'companion' is no GitLab repository (group/project (subgroups allowed)).",
+      "$.features.dependencyTickets.repos[1]: 'acme/backend/api' is a repository of the workspace; its pull requests become tickets already.",
+    ]);
   });
 
   it("drop a switched-off feature's role from the flow, so an instance of it is refused", () => {

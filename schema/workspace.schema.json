@@ -317,6 +317,16 @@
                   },
                   "description": "Labels the filed ticket gets.",
                   "default": []
+                },
+                "repos": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "One entry."
+                  },
+                  "description": "Repositories outside the workspace (its tracker kind and token) whose dependency pull requests become tickets in its first repository.",
+                  "default": []
                 }
               },
               "description": "On, with these options."

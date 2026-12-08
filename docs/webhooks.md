@@ -55,6 +55,10 @@ command (`next`, `handoff`, `pass`, …) still reads the ticket from the tracker
 Events Flowee has no work for (a push to another branch, checks without `releases.checks`, a pull request of
 someone else) cost no tracker call. Flowee's own writes come back as deliveries too; each is one re-read.
 
+Extra repositories (`features.dependencyTickets.repos`) get no webhook: their open pull requests are listed with the
+workspace's first repository's listing, at its reconcile (`sync.reconcileMinutes`) while its webhook is healthy, or
+with its poll (`sync.pollMinutes`) when it is polled.
+
 ## Tracker calls (from the counting tests in `test/hooks.test.ts`)
 
 | | before (polling) | with healthy webhooks |
