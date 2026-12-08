@@ -756,4 +756,16 @@ describe("commands, digest, old interface (1-11, 33, 48, 49, 52)", () => {
     expect(Object.values(again)).toEqual(Array(6).fill("current"));
     expect(tg.calls.map((c) => c.method)).toEqual(["getWebhookInfo"]);
   });
+
+  it("GET /setup answers 200 with an error entry for a workspace whose setup fails, the others as ever", async () => {
+    const { SELF } = await import("cloudflare:test");
+    tg.refuse.setWebhook = "Bad Request: bad webhook";
+    const res = await SELF.fetch("https://flow.test/setup");
+    expect(res.status).toBe(200);
+    const all = await res.json<Record<string, Record<string, string>>>();
+    expect(Object.keys(all)).toEqual(workspaces.workspaces.map((w) => w.id));
+    expect(all.shop).toEqual({ error: "Telegram refused setWebhook: Bad Request: bad webhook." });
+    expect(all.other.error).toBeUndefined();
+    expect(all.keyed).toEqual({ chat: "none" });
+  });
 });

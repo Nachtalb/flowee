@@ -42,7 +42,11 @@ Deploy, started by hand only: `gh workflow run deploy.yml -f commit=<sha>` (envi
 `scripts/deploy-check.ts`). Locally: `bun run deploy` (`scripts/deploy.ts`): refuses while `~/.wrangler` exists,
 validates `flowee.config.local.json` (git-ignored, the deployment's own; else `flowee.config.json`), runs `wrangler deploy`
 with `FLOWEE_MODE` from the document and the local document as the `FLOWEE_CONFIG` secret (on stdin), then calls
-`<publicUrl>/setup` so the new version sets the bot's profile and webhook. `wrangler deploy` (and `dev`) first runs
+`<publicUrl>/setup` so the new version sets the bot's profile and webhook. `/setup` answers 200 with one entry per
+workspace (managed: also `instance`); a workspace whose setup failed is `{"error": "<one sentence>"}` there. The deploy
+tries the call again after a 5xx or a network failure (4 tries, 5 s apart: the first seconds after an upload) and
+exits 1 only when the last try fails or an entry holds an `error`, printing which; the version is deployed then, and
+the minute's tick applies the profile and webhook again. `wrangler deploy` (and `dev`) first runs
 `[build]`, `bun scripts/bundle.ts`, which builds `served/` (git-ignored), the `[assets]` directory, so the served
 material always is the deployed commit's; the build fails when a file looks like a secret or holds a value of
 `flowee.config.local.json` (chat and user ids, URLs, bot names, repositories).

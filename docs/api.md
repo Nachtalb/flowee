@@ -128,7 +128,7 @@ among them); other commands: the rest of the flow's. ✓: allowed; the role come
 | `POST /v1/approve`, `postpone`, `resume` | `{n, comment?}` | `state` |
 | `POST /v1/answer` | `{n, text}` | `state` |
 | `POST /telegram` | a Telegram update | the chat webhook (`X-Telegram-Bot-Api-Secret-Token`) |
-| `GET /setup` | | per workspace: the profile/webhook steps run (the deploy calls it); a standalone workspace takes the request's origin as the base of its webhook address |
+| `GET /setup` | | per workspace: the profile/webhook steps run (the deploy calls it); a standalone workspace takes the request's origin as the base of its webhook address. Always 200 with one entry per workspace; a workspace whose setup failed is `{"error": "<one sentence>"}` |
 | `POST /hooks/<workspace>/<alias>` | a tracker's webhook delivery | `200 ok` (also a redelivery, and in a paused workspace), `401` with no body for a wrong or missing signature/token or an unknown hook, `413` over 5 MB; the work runs after the response (docs/webhooks.md) |
 
 A command that moves a ticket or drops its claim (`handoff`, `fail`, `stuck`, `release`, `triage`, `escalate`, `pass`,

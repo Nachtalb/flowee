@@ -68,10 +68,33 @@ async function terminal(
 const ids = async (p: Platform) => (mode(p.env) === "managed" ? await p.instance().active(instanceDoc(p.env)) : registry(p.env).list().map((w) => w.id));
 
 /** The path on every workspace; `origin` (the deploy's /setup) tells a standalone workspace its public URL for webhooks. */
-export const each = async (p: Platform, path: string, origin?: string) =>
+export const each = async (p: Platform, path: string, origin?: string, only?: string[]) =>
   Promise.all(
-    (await ids(p)).map(
+    (only ?? (await ids(p))).map(
       async (id) => [id, await (await forward(p, id, new Request(`https://flowee${path}`, { method: "POST", headers: origin ? { [ORIGIN_HEADER]: origin } : {} }))).text()] as const,
+    ),
+  );
+
+const sentence = (e: unknown) => (e instanceof Error ? e.message : String(e)).replace(/\s+/g, " ").trim().slice(0, 300).replace(/[.!?]?$/, ".");
+
+/** The deploy's /setup on every workspace, one entry each: a workspace that throws or answers no JSON is `{error}`, never the request's failure. */
+const setups = async (p: Platform, origin?: string): Promise<Record<string, unknown>> =>
+  Object.fromEntries(
+    await Promise.all(
+      (await ids(p)).map(async (id) => {
+        try {
+          const [[, text]] = await each(p, "/setup", origin, [id]);
+          try {
+            const v = JSON.parse(text);
+            if (v && typeof v === "object" && !("error" in v)) return [id, v];
+            return [id, { error: sentence(v?.message ?? v?.error ?? text) }];
+          } catch {
+            return [id, { error: sentence(`The workspace's setup answered no JSON: ${text}`) }];
+          }
+        } catch (e) {
+          return [id, { error: sentence(e) }];
+        }
+      }),
     ),
   );
 
@@ -159,8 +182,8 @@ async function managed(req: Request, p: Platform): Promise<Response> {
     return new Response(r.json, { status: r.status, headers: { "content-type": "application/json" } });
   }
   if (pathname === "/setup" && req.method === "GET") {
-    const main = await inst.setup(doc);
-    return json({ instance: main, ...Object.fromEntries((await each(p, "/setup")).map(([id, t]) => [id, JSON.parse(t)])) });
+    const main = await inst.setup(doc).catch((e) => ({ error: sentence(e) }));
+    return json({ instance: main, ...(await setups(p)) });
   }
   return notFound();
 }
@@ -193,7 +216,7 @@ async function routes(req: Request, p: Platform): Promise<Response> {
     return hit ? forward(p, hit.doc.id, req) : unauthorized();
   }
   // Idempotent and input-free: the deploy calls it to publish the bot profile and webhook of the new version.
-  if (pathname === "/setup" && req.method === "GET") return json(Object.fromEntries((await each(p, "/setup", new URL(req.url).origin)).map(([id, t]) => [id, JSON.parse(t)])));
+  if (pathname === "/setup" && req.method === "GET") return json(await setups(p, new URL(req.url).origin));
   if (pathname.startsWith("/admin/")) return json({ ok: false, error: "unsupported", message: "Configuration changes at run time need the managed mode." }, 501);
   if (pathname === "/pending") return json({ ok: false, error: "unsupported", message: "Workspace creation needs the managed mode." }, 501);
   return notFound();

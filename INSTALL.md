@@ -498,7 +498,9 @@ More checks (webhooks, the managed configuration API, the bot's profile):
    `bunx wrangler secret list` then names every one.
 4. `bun run deploy`: it validates, deploys, and calls `<publicUrl>/setup`, printing each bot profile step (`name`,
    `description`, `short_description`, `commands`, `photo`, `webhook`) `set` or `current` (managed: also
-   `settings`, which turns on bot management, so BotFather needs no step). Tracker webhooks
+   `settings`, which turns on bot management, so BotFather needs no step). A 5xx or a network failure there is
+   tried again (4 tries); it ends red only when the last try fails or an entry is `{"error": "…"}`, naming the
+   workspace: the version is deployed then, read the sentence and run `bun run deploy` again. Tracker webhooks
    register within a minute when `FLOWEE_KEY` is set and the token may manage webhooks; otherwise the workspace
    polls.
    Deploying from a fork's GitHub Actions instead: `.github/workflows/deploy.yml`, started by hand with

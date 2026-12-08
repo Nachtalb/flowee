@@ -115,7 +115,7 @@ Names used below:
 | The tracker token is missing | `GitHub is not connected yet (the secret <NAME> is missing); nothing was changed.` |
 | The bot token is missing | `Telegram is not connected (the secret <NAME> is missing).` |
 | Unexpected error | `The service failed unexpectedly; …` |
-| `GET /setup` | `{<workspace>: {<step>: "set" \| "current" \| …}}`, one entry per workspace |
+| `GET /setup` | `{<workspace>: {<step>: "set" \| "current" \| …}}`, one entry per workspace; `{"error": "<one sentence>"}` for a workspace whose setup failed |
 
 ## Teams: the inbox in a group or topic
 

@@ -7,7 +7,7 @@ import type { WorkspaceDoc } from "../src/config/document";
 import { missingSecrets, StaticRegistry } from "../src/config/registry";
 import { INSTANCE, problems, repoClashes, repoList, SCHEMA, validate } from "../src/config/schema";
 import { plain } from "../src/ports/chat";
-import { plan } from "../scripts/deploy";
+import { PAUSE_MS, plan, setup as deploySetup } from "../scripts/deploy";
 import workspaces from "./workspaces.json";
 
 type Complete<T> = T extends (infer U)[] ? Complete<U>[] : T extends object ? { [K in keyof T]-?: Complete<T[K]> } : T;
@@ -259,6 +259,58 @@ describe("bun run validate", () => {
 });
 
 describe("bun run deploy", () => {
+  /** The deploy's /setup against scripted answers (an Error is a network failure): its result, what it printed, its pauses. */
+  const run = async (...answers: (Response | Error)[]) => {
+    const lines: string[] = [];
+    const pauses: number[] = [];
+    const urls: string[] = [];
+    const ok = await deploySetup("https://flowee.example.workers.dev", {
+      fetch: (async (u: string) => {
+        urls.push(u);
+        const a = answers.shift();
+        if (!a || a instanceof Error) throw a ?? new Error("no answer left");
+        return a;
+      }) as unknown as typeof fetch,
+      pause: async (ms) => void pauses.push(ms),
+      log: (l) => void lines.push(l),
+    });
+    return { ok, lines, pauses, calls: urls.length };
+  };
+  const GET = "GET https://flowee.example.workers.dev/setup:";
+  const html = () => new Response("<!DOCTYPE html><title>Worker threw exception</title>", { status: 500 });
+
+  it("/setup answering 200 without an error entry is called once, printed once", async () => {
+    expect(await run(Response.json({ instance: { name: "current" }, app: { setup: "current" } }))).toEqual({
+      ok: true,
+      lines: [`${GET} 200 {"instance":{"name":"current"},"app":{"setup":"current"}}`],
+      pauses: [],
+      calls: 1,
+    });
+  });
+  it("/setup is tried again after a 5xx or a network failure, each try printed", async () => {
+    expect(await run(html(), new Error("connection refused"), Response.json({ app: { setup: "current" } }))).toEqual({
+      ok: true,
+      lines: [
+        `${GET} 500 <!DOCTYPE html><title>Worker threw exception</title>`,
+        "Trying again in 5 s (try 2 of 4).",
+        `${GET} 599 connection refused`,
+        "Trying again in 5 s (try 3 of 4).",
+        `${GET} 200 {"app":{"setup":"current"}}`,
+      ],
+      pauses: [PAUSE_MS, PAUSE_MS],
+      calls: 3,
+    });
+  });
+  it("/setup failing on the last try, a 4xx at once and an error entry end the deploy red, saying which", async () => {
+    const down = await run(html(), html(), html(), html(), Response.json({}));
+    expect(down).toMatchObject({ ok: false, calls: 4, pauses: [PAUSE_MS, PAUSE_MS, PAUSE_MS] });
+    expect(down.lines.at(-1)).toBe("/setup failed 4 times: the version is deployed, the bot's profile and webhook follow with the instance's next minute.");
+    expect(await run(new Response("no", { status: 404 }), Response.json({}))).toMatchObject({ ok: false, calls: 1, pauses: [] });
+    const entry = await run(Response.json({ instance: { name: "set" }, app: { error: "Telegram refused setWebhook: Bad Request." }, lib: { setup: "current" } }));
+    expect(entry).toMatchObject({ ok: false, calls: 1, pauses: [] });
+    expect(entry.lines.slice(1)).toEqual(["/setup failed for app: Telegram refused setWebhook: Bad Request."]);
+  });
+
   const inst = { bot: { token: "BOT", webhookSecret: "HOOK" }, publicUrl: "https://flowee.example.workers.dev", owner: "1" };
   it("managed with an instance section, the local document as a secret on stdin, /setup on its public URL", () => {
     expect(plan(JSON.stringify({ flowee: 1, workspaces: [], instance: inst }), true)).toEqual({
