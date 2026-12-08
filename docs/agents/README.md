@@ -155,6 +155,18 @@ tester = { profile = "<project>", dir = "<path>/<project>-tester" }
 Hermes side (set up by hand, not by Flowee): the gateway running (its dispatcher picks up the cards), and a profile per
 project or per agent as you like; one profile can serve every agent of a workspace.
 
+Where a run's report goes: with polling, the scheduler delivered each run's closing line to a chat. A woken card
+carries no chat subscription: `flowee.py` creates it scripted (`hermes kanban create … --json`), and Hermes skips its
+chat subscription for such creates, so nobody hears of the run. A card must be subscribed when it is created
+(`hermes kanban notify-subscribe <card id> …`): a subscription added after the card finished starts caught up and
+never fires. One way is a wrapper named in `[waker].command` that runs `hermes` with the arguments it got, prints its
+output unchanged and, after a `kanban … create`, subscribes the card id in the answer:
+
+```sh
+out=$(/abs/path/to/hermes "$@") || exit; printf '%s\n' "$out"
+case " $* " in *" create "*) /abs/path/to/hermes kanban notify-subscribe <card id in $out> <the chat options>;; esac
+```
+
 ## The run prompt
 
 Any agent runner works. The prompt for one run must say:
