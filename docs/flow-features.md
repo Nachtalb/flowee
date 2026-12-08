@@ -79,7 +79,7 @@ branches its merge commit.
 
 Not a switch any more: `flows/extensions/samples.json`, shipped as an example of an extension (docs/flows.md,
 "Extending the flow"). A workspace names `"extensions": ["builtin:samples"]`, or with its options
-`"extensions": [`{"name": "builtin:samples", "options": {"root": "Samples/", "notNeededLabel": "no sample"}}`]`; a document with the former
+`"extensions": [{"name": "builtin:samples", "options": {"root": "Samples/", "notNeededLabel": "no sample"}}]`; a document with the former
 `features.samples` gets it too, with `root` and `notNeededLabel` in its `pathsExist` guards. The entry with options
 replaces the switch.
 
