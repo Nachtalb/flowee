@@ -53,7 +53,7 @@ refused.
 | `features.uiReview` | object | off | A `pass` whose commits change the UI goes to `board review` with an owner card instead of closing. |
 | `features.uiReview.paths` | array of globs | `[]` | A change to a file under one of them is a UI change (`**/ui/**`, `**/src/main/res/**`). |
 | `features.uiReview.addedFiles` | array of globs | `[]` | A file added under one of them is a UI change (a new view). |
-| `features.uiReview.addedLines` | array of regular expressions | `[]` | An added line matching one is a UI change (`@Composable`). |
+| `features.uiReview.addedLines` | array of regular expressions or `{pattern, paths}` | `[]` | An added line matching one is a UI change (`@Composable`), in every changed file. An entry `{"pattern": "@Composable", "paths": ["**/src/main/**/*.kt"]}` is matched only in files under one of its globs (both required, `paths` not empty); both forms mix in one list. |
 | `features.uiReview.ignore` | array of globs | `[]` | Files never counted (`formats/**`, tests). |
 | `features.dependencyTickets` | `true` or object | on in both starting points | The cron files one ticket per open pull request of these authors (Dependabot or Renovate: `deps: <title> (PR #p)`, body `Pull request: #p`); its hand-off needs that pull request merged. Leave it out on a tracker without pull requests. |
 | `features.dependencyTickets.authors` | array | `["dependabot[bot]", "renovate[bot]"]` | Pull request authors. |

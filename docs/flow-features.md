@@ -98,7 +98,7 @@ replaces the switch.
 | Adds | How |
 |---|---|
 | A `pass` whose changes touch the UI goes to `board review` with an owner card instead of closing; the reasons are appended to the comment | `uiChanged` |
-| UI is: a file under `paths`; a file added under `addedFiles`; an added line matching `addedLines`; minus files under `ignore`. With a pull request, every file it changes counts | `uiReasons` |
+| UI is: a file under `paths`; a file added under `addedFiles`; an added line matching `addedLines` (an entry `{"pattern", "paths"}` only in files under its `paths`, so `@Composable` can count in `**/src/main/**/*.kt` and not in tests or docs); minus files under `ignore`, which win over an entry's `paths`. With a pull request, every file it changes counts | `uiReasons` |
 
 ## `dependencyTickets`: one ticket per dependency pull request
 

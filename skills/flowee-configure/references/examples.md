@@ -55,7 +55,7 @@ pull request.
   "features": {
     "pullRequests": { "branch": "ticket/{n}", "checks": ["build", "test"], "method": "squash", "merger": "flow", "deleteBranch": true },
     "releases": { "source": "release", "testedTag": "tested", "checks": ["build"], "skip": ["docs", "chore", "test"], "hold": true, "versionLine": true },
-    "uiReview": { "paths": ["**/ui/**"], "addedFiles": ["**/views/**"], "addedLines": ["@Composable"], "ignore": ["**/test/**"] },
+    "uiReview": { "paths": ["**/ui/**"], "addedFiles": ["**/views/**"], "addedLines": ["Toast\\.", { "pattern": "@Composable", "paths": ["**/src/main/**/*.kt"] }], "ignore": ["**/test/**"] },
     "dependencyTickets": { "authors": ["dependabot[bot]"], "labels": ["dependencies"] }
   },
   "tracker": { "type": "github", "repos": ["acme/viewer"], "token": "VIEWER_GITHUB_TOKEN" },

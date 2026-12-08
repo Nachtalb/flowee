@@ -261,12 +261,42 @@
                 },
                 "addedLines": {
                   "type": "array",
+                  "description": "Regular expressions: an added line matching one is a UI change; an object matches only in files under its paths.",
                   "items": {
-                    "type": "string",
-                    "minLength": 1,
-                    "description": "One entry."
-                  },
-                  "description": "Regular expressions: an added line matching one is a UI change."
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "A regular expression, matched in every changed file."
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "pattern",
+                          "paths"
+                        ],
+                        "description": "A regular expression matched only in files under its globs.",
+                        "properties": {
+                          "pattern": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The regular expression."
+                          },
+                          "paths": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "One entry."
+                            },
+                            "description": "Globs: the files it is matched in.",
+                            "minItems": 1
+                          }
+                        }
+                      }
+                    ]
+                  }
                 },
                 "ignore": {
                   "type": "array",

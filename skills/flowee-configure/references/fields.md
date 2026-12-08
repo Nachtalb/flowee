@@ -172,7 +172,7 @@ configuration API's bearer token).
 - An inline `flow` that does not load (every loading check of `statecharts.md`).
 - A feature the flow has no states for, or that the tracker cannot do (`$.features.samples: the inline flow has no
   feature 'samples'.`); `releases.source: "tag"` without `releases.tag`; `releases.testedTag` equal to `releases.tag`;
-  `uiReview` without any of `paths`, `addedFiles`, `addedLines`, or with an `addedLines` entry that is no regular
+  `uiReview` without any of `paths`, `addedFiles`, `addedLines`, or with an `addedLines` entry (or its `pattern`) that is no regular
   expression; `untrustedReports.role` that is no role of the flow; an instance of a role whose feature is off.
 - In an instance document: a workspace id twice; two workspaces bound to the same chat and topic (managed mode
   gives each workspace on a private chat with the instance bot its own thread first, so those do not clash); one repository

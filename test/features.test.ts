@@ -78,6 +78,16 @@ describe("the workspace document's features", () => {
     expect(validate(doc({ pullRequests: { method: "octopus" } }))).toEqual(['$.features.pullRequests.method: must be one of "merge", "squash", "rebase".']);
   });
 
+  it("refuse a malformed scoped addedLines entry, each in one sentence with the path", () => {
+    const u = (entry: unknown) => validate(doc({ uiReview: { addedLines: ["ok", entry] } })).filter((x) => x.includes("addedLines"));
+    expect(u({ pattern: "@Composable", paths: ["a/**"] })).toEqual([]);
+    expect(u({ pattern: "@Composable" })).toEqual(["$.features.uiReview.addedLines[1].paths: is required."]);
+    expect(u({ pattern: "@Composable", paths: [] })).toEqual(["$.features.uiReview.addedLines[1].paths: must have at least 1 item(s)."]);
+    expect(u({ paths: ["a/**"] })).toEqual(["$.features.uiReview.addedLines[1].pattern: is required."]);
+    expect(u({ pattern: "@Composable", paths: ["a/**"], flags: "i" })).toEqual(["$.features.uiReview.addedLines[1].flags: is not a known field."]);
+    expect(u({ pattern: "(oops", paths: ["a/**"] })).toEqual(["$.features.uiReview.addedLines[1].pattern: '(oops' is no regular expression."]);
+  });
+
   it("refuse a feature the flow does not have, and contradicting options, in one sentence with the path", () => {
     const t = tagged();
     const f = (features: unknown) => featureProblems(doc(features) as never, t);
@@ -85,6 +95,8 @@ describe("the workspace document's features", () => {
     expect(f({ releases: { source: "tag", tag: "x", testedTag: "x" } })[1]).toBe("$.features.releases.testedTag: must differ from releases.tag, which marks the published build.");
     expect(f({ uiReview: true })[1]).toBe("$.features.uiReview: name at least one of paths, addedFiles or addedLines.");
     expect(f({ uiReview: { addedLines: ["(oops"] } })[1]).toBe("$.features.uiReview.addedLines[0]: '(oops' is no regular expression.");
+    expect(f({ uiReview: { addedLines: ["ok", { pattern: "(oops", paths: ["a/**"] }] } })[1]).toBe("$.features.uiReview.addedLines[1].pattern: '(oops' is no regular expression.");
+    expect(f({ uiReview: { addedLines: [{ pattern: "@Composable", paths: ["a/**"] }] } })).toEqual(["$.features.uiReview: the inline flow has no feature 'uiReview'."]);
     expect(f({ untrustedReports: { role: "qa" } })[1]).toBe("$.features.untrustedReports.role: 'qa' is no role of the flow.");
   });
 

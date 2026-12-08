@@ -148,14 +148,15 @@ async function unreleased(c: Ctx): Promise<string[]> {
 /** Why a ticket's changes need the owner's eyes (feature uiReview). */
 export function uiReasons(changes: Change[], u: NonNullable<Flowee["s"]["features"]["uiReview"]>): string[] {
   const any = (gs: string[], p: string) => gs.some((g) => glob(g).test(p));
-  const lines = u.addedLines.map((x) => new RegExp(x));
+  const lines = u.addedLines.map((x) => (typeof x === "string" ? { re: new RegExp(x) } : { re: new RegExp(x.pattern), paths: x.paths }));
   const why: string[] = [];
   for (const ch of changes) {
     if (any(u.ignore, ch.path)) continue;
     if (any(u.paths, ch.path)) why.push(`UI file: ${ch.path}`);
     else if (ch.status === "A" && any(u.addedFiles, ch.path)) why.push(`new file: ${ch.path}`);
     else {
-      const l = ch.added.find((x) => lines.some((re) => re.test(x)));
+      const here = lines.filter((x) => !x.paths || any(x.paths, ch.path));
+      const l = ch.added.find((x) => here.some((y) => y.re.test(x)));
       if (l !== undefined) why.push(`new UI element in ${ch.path}: ${l.trim().slice(0, 80)}`);
     }
   }

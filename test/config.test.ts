@@ -23,7 +23,7 @@ const FULL: Complete<Omit<WorkspaceDoc, "flow">> & { flow: { preset: string } } 
     pullRequests: { branch: "t/{n}", checks: ["build"], method: "squash", merger: "developer", deleteBranch: false },
     releases: { source: "tag", tag: "stable", testedTag: "tested", checks: ["build"], skip: ["docs"], hold: true, versionLine: false, prerelease: true },
     samples: { root: "Samples/", notNeededLabel: "no sample" },
-    uiReview: { paths: ["ui/**"], addedFiles: ["views/**"], addedLines: ["@Composable"], ignore: ["test/**"] },
+    uiReview: { paths: ["ui/**"], addedFiles: ["views/**"], addedLines: ["@Composable", { pattern: "Toast\\.", paths: ["app/**"] }], ignore: ["test/**"] },
     dependencyTickets: { authors: ["dependabot[bot]"], labels: ["deps"], repos: ["acme/companion"] },
     securityAlertTickets: { labels: ["bug", "security"], checkHours: 12 },
     userFeedback: { label: "user-report", role: "board", autoTriage: false },

@@ -50,7 +50,22 @@ export const FEATURES_SCHEMA: S = {
     uiReview: feature("A pass whose diff changes the UI goes to board review with an owner card.", {
       paths: strs("Globs: a change under one of them is a UI change."),
       addedFiles: strs("Globs: a file added under one of them is a UI change."),
-      addedLines: strs("Regular expressions: an added line matching one is a UI change."),
+      addedLines: {
+        type: "array",
+        description: "Regular expressions: an added line matching one is a UI change; an object matches only in files under its paths.",
+        items: {
+          oneOf: [
+            str("A regular expression, matched in every changed file."),
+            {
+              type: "object",
+              additionalProperties: false,
+              required: ["pattern", "paths"],
+              description: "A regular expression matched only in files under its globs.",
+              properties: { pattern: str("The regular expression."), paths: strs("Globs: the files it is matched in.", { minItems: 1 }) },
+            },
+          ],
+        },
+      },
       ignore: strs("Globs never counted."),
     }),
     dependencyTickets: feature("One ticket per open dependency pull request (Dependabot or Renovate); the developer merges it green.", {
@@ -103,10 +118,11 @@ export function featureProblems(d: WorkspaceDoc, raw: { chart: Chart; options: F
   const u = f.uiReview;
   if (u && !u.paths.length && !u.addedFiles.length && !u.addedLines.length) errs.push("$.features.uiReview: name at least one of paths, addedFiles or addedLines.");
   u?.addedLines.forEach((x, i) => {
+    const p = typeof x === "string" ? x : x.pattern;
     try {
-      new RegExp(x);
+      new RegExp(p);
     } catch {
-      errs.push(`$.features.uiReview.addedLines[${i}]: '${x}' is no regular expression.`);
+      errs.push(`$.features.uiReview.addedLines[${i}]${typeof x === "string" ? "" : ".pattern"}: '${p}' is no regular expression.`);
     }
   });
   const kind = d.tracker.type ?? "github";

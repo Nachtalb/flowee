@@ -47,8 +47,8 @@ export interface UiReviewFeature {
   paths: string[];
   /** Globs: an added file under one of them is a UI change. */
   addedFiles: string[];
-  /** Regular expressions: an added line matching one is a UI change. */
-  addedLines: string[];
+  /** Regular expressions: an added line matching one is a UI change; an object only in files under its `paths`. */
+  addedLines: (string | { pattern: string; paths: string[] })[];
   /** Globs never counted. */
   ignore: string[];
 }

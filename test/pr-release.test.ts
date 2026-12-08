@@ -127,6 +127,23 @@ describe("UI detection", () => {
       ),
     ).toEqual(["UI file: app/core/ui/Screen.kt", "new file: app/core/engine/renderer/Qoi.kt", "new UI element in app/Main.kt: @Composable fun Card()"]);
   });
+
+  it("matches a scoped added-line pattern only in files under its paths, a plain one everywhere, minus the ignored ones", () => {
+    const line = "  @Composable fun Card()";
+    const changes = [
+      { status: "M" as const, path: "app/src/main/x/A.kt", added: [line] },
+      { status: "M" as const, path: "app/src/test/x/ATest.kt", added: [line, 'Toast.show("x")'] },
+      { status: "M" as const, path: "docs/a.md", added: [line] },
+      { status: "M" as const, path: "gen/src/main/x/B.kt", added: [line] },
+    ];
+    const scoped = { pattern: "@Composable", paths: ["**/src/main/**/*.kt"] };
+    const u = { paths: [], addedFiles: [], addedLines: [scoped], ignore: ["gen/**"] };
+    expect(uiReasons(changes, u)).toEqual(["new UI element in app/src/main/x/A.kt: @Composable fun Card()"]);
+    expect(uiReasons(changes, { ...u, addedLines: ["Toast\\.", scoped] })).toEqual([
+      "new UI element in app/src/main/x/A.kt: @Composable fun Card()",
+      'new UI element in app/src/test/x/ATest.kt: Toast.show("x")',
+    ]);
+  });
 });
 
 let any: FakeGitHub;
