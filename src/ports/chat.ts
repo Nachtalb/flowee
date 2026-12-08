@@ -27,6 +27,8 @@ export interface Table {
   /** Column names; none for a table of choices or facts. */
   head?: string[];
   rows: TableRow[];
+  /** Cells centred (a row of figures); none: left. */
+  align?: "center";
 }
 
 /** `html` uses p, b, i, a, code, pre, details, summary only (lists only inside a ticket's own text, docs/chat-style.md). */

@@ -162,6 +162,7 @@
     "in procurement": {
       "meta": {
         "label": "in procurement",
+        "group": "building",
         "status": "In progress",
         "holder": "sampler"
       },

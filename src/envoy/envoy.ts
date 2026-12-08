@@ -1,6 +1,7 @@
 // The owner's inbox in a chat, as docs/envoy.md specifies it,
 // written against the Chat port: which chat it is (Telegram, …) is the adapter's business.
 import type { Flowee, Inbox } from "../core/service";
+import { groupOf } from "../core/chart";
 import { Fail } from "../core/errors";
 import { parseCard } from "../core/card";
 import { fill, hex, sha256 } from "../core/text";
@@ -33,7 +34,21 @@ import {
   todoHeader,
   visit,
   waited,
+  type Counts,
 } from "./render";
+
+/** The open tickets per group of the bar; a ticket without a state is the board's to fix: queued. */
+export async function counts(f: Flowee): Promise<Counts> {
+  const n: Counts = {};
+  // the bar must still come when the tracker cannot be listed
+  const issues = await f.events.openIssues().catch((e) => (console.warn("counts", e), []));
+  for (const i of issues) {
+    const s = f.stateOrNull(i);
+    const g = s === null ? "queued" : groupOf(f.flow.meta(s));
+    if (g) n[g] = (n[g] ?? 0) + 1;
+  }
+  return n;
+}
 
 const MAX_DOWNLOAD = 20 * 1024 * 1024;
 const KV = {
@@ -274,11 +289,11 @@ export class Envoy implements Inbox {
   private history = () => (this.get(KV.history) ?? "").split(",").filter(Boolean).map(Number);
   private cardHtml = (it: Item, open: boolean) => card(it, it.status === "answered" ? this.answeredAt(it.n) : null, open, this.now());
 
-  private navView(): View {
+  private async navView(): Promise<View> {
     // a ticket with text in it stays on screen as File/Cancel until one of them is pressed
     if (this.get(KV.newDraft)) return newBar();
     const c = this.current();
-    return nav(c !== undefined && this.item(c) ? c : undefined, this.openCount());
+    return nav(c !== undefined && this.item(c) ? c : undefined, this.openCount(), await counts(this.f));
   }
 
   private listView(p: number) {
@@ -358,7 +373,7 @@ export class Envoy implements Inbox {
     for (const k of [...tracked, KV.current, KV.history, KV.menu]) this.del(k);
     this.exec(`UPDATE inbox SET status = 'queued' WHERE ${OPEN}`);
     for (const it of this.openItems()) await this.sendCard(it.n).catch((e) => console.error("notification failed", it.n, e));
-    if (this.openCount()) await this.postNav(this.navView()).catch((e) => console.warn("bar", e));
+    if (this.openCount()) await this.postNav(await this.navView()).catch((e) => console.warn("bar", e));
   }
 
   /** Replaces the bar with a new one at the bottom, as a reply to the current card; while drafting, tied to none. */
@@ -394,7 +409,7 @@ export class Envoy implements Inbox {
     const id = await this.forceReply(this.cardHtml(it, true), it.content.kind === "test" ? "Your test result…" : it.content.kind === "sample" ? "Where the sample is…" : "Your answer…");
     this.map(id, n);
     this.set(KV.card, id);
-    await this.postNav(this.navView());
+    await this.postNav(await this.navView());
   }
 
   /** Sends what was typed under the current card, if anything. */
@@ -447,7 +462,7 @@ export class Envoy implements Inbox {
     const k = next(this.workOrder(), this.current());
     if (k !== undefined) return void (await this.showItem(k, true));
     await this.deleteTracked(KV.prompt);
-    await this.postNav(this.navView());
+    await this.postNav(await this.navView());
     return "✨ Inbox empty";
   }
 
@@ -584,7 +599,7 @@ export class Envoy implements Inbox {
         const c = this.current();
         const k = c !== undefined && order.some(([x]) => x === c) ? c : next(order);
         if (k !== undefined) await this.showItem(k, false);
-        else await this.postNav(this.navView());
+        else await this.postNav(await this.navView());
         break;
       }
       // /todo and /working: the former names, typed from habit
@@ -647,7 +662,7 @@ export class Envoy implements Inbox {
       case "X":
         this.del(KV.newDraft);
         await this.deleteTracked(KV.new);
-        await this.postNav(this.navView());
+        await this.postNav(await this.navView());
         return "New ticket dropped";
       case "f": {
         // a forced reply opens the reply box on the prompt: the words come back as a reply to it
@@ -674,7 +689,7 @@ export class Envoy implements Inbox {
                 ? this.postponedView(button.page)
                 : button.b === "W"
                   ? await this.overviewView(button.page)
-                  : this.navView();
+                  : await this.navView();
         await this.chat.editView(this.at, pressed, view);
         if (button.b === "S") this.set(KV.results, pressed);
         else if (num(this.get(KV.results)) === pressed) this.del(KV.results);
@@ -794,7 +809,7 @@ export class Envoy implements Inbox {
       const d = this.get(draftKey(key));
       this.set(draftKey(key), d !== undefined ? `${d}\n\n${text}` : text);
       await this.react(first.id, "✍");
-      await this.postNav(this.navView());
+      await this.postNav(await this.navView());
       return;
     }
     // a reply to any other card or note is the whole answer; in a group the first one wins
@@ -804,7 +819,7 @@ export class Envoy implements Inbox {
     }
     await this.react(first.id, "👀");
     await this.showAnswered(key);
-    await this.postNav(this.navView());
+    await this.postNav(await this.navView());
     this.record(key, text, open, first.id, by);
   }
 
@@ -836,7 +851,7 @@ export class Envoy implements Inbox {
         status = undefined;
       });
     const at = status ?? (await this.say(filing));
-    await this.postNav(this.navView());
+    await this.postNav(await this.navView());
     this.deferred.push(async () => {
       const quoted = text
         .split("\n")

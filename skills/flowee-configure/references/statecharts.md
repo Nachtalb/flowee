@@ -43,6 +43,7 @@ switches that keep them; a workspace names it by a starting point (`"flow": {"pr
 | `inbox` | The owner's inbox: tickets here become cards in the chat, `queue` lists them for `inboxRoles`. |
 | `parked` | Parked tickets the owner lists with `/postponed`. |
 | `review` | `show` and `next` include the recorded origin here. |
+| `group` | The cell of the owner's bar that counts the tickets here: `queued`, `building`, `testing`, `owner`, `release` or `parked`. Without it a `claimable` state is `queued`, an `inbox` state `owner`, a `parked` state `parked`, and any other state is not counted. |
 
 ### How the engine runs an event
 

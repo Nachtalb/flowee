@@ -934,6 +934,7 @@
     "awaiting release": {
       "meta": {
         "label": "awaiting release",
+        "group": "release",
         "status": "Owner",
         "features": [
           "releases.hold"
@@ -1366,6 +1367,7 @@
     "in development": {
       "meta": {
         "label": "in development",
+        "group": "building",
         "status": "In progress",
         "holder": "developer",
         "untested": true
@@ -1698,6 +1700,7 @@
     "testing": {
       "meta": {
         "label": "testing",
+        "group": "testing",
         "status": "In progress",
         "holder": "tester",
         "untested": true

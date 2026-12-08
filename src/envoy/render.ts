@@ -1,6 +1,7 @@
 // Message views and the pure parts of navigation and search (docs/envoy.md): chat-agnostic views (rich HTML blocks, button rows, tables) for cards, the bar and the lists, and
 // HTML text for plain messages.
 import type { Card } from "../core/card";
+import { GROUPS, type Group } from "../core/chart";
 import type { Block, Button, TableRow, View } from "../ports/chat";
 
 export type Content = Card | { kind: "excerpt"; text: string } | { kind: "none" };
@@ -180,11 +181,16 @@ export function card(it: Item, answered: number | null, open: boolean, now: numb
 export const okRow = (): View => [row(btn("✅ OK", "k"))];
 export const newBar = (): View => [row(btn("✖ Cancel", "X"), btn("📨 File ticket", "F"))];
 
-/** The bar at the bottom; under a card it is buttons only. */
-export function nav(current: number | undefined, left: number): View {
+const CELLS: Record<Group, string> = { queued: "📥", building: "🛠", testing: "🔬", owner: "👤", release: "📦", parked: "💤" };
+export type Counts = Partial<Record<Group, number>>;
+
+/** The bar at the bottom: the open tickets per group in one row (no empty cell), then the buttons. */
+export function nav(current: number | undefined, left: number, counts: Counts = {}): View {
   const v: View = [];
   if (left === 0) v.push({ html: "<p>✨ Inbox empty</p>" });
   else if (current === undefined) v.push({ html: `<p>${left} open</p>` });
+  const cells = GROUPS.filter((g) => counts[g]).map((g) => `${CELLS[g]} ${counts[g]}`);
+  if (cells.length) v.push({ table: { rows: [{ cells }], align: "center" } });
   v.push(row(btn("➕ New ticket", "t"), btn("📊 Overview", "W:0")));
   const b = [btn("◀ Prev", "p")];
   if (current !== undefined && left > 0) b.push(btn("✅ OK", "k"), btn("⏭ Skip", "s"));

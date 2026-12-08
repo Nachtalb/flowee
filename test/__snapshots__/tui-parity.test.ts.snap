@@ -21,8 +21,8 @@ exports[`every view in the terminal > 80x24: no overflow, no cut button, every b
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
-┃                                                                              ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+                                  📥 12  🛠 1
   t  ➕ New ticket  W  📊 Overview  p  ◀ Prev  l  📥 Inbox
  ? shows every key."
 `;
@@ -74,8 +74,8 @@ exports[`every view in the terminal > 80x24: no overflow, no cut button, every b
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
-┃                                                                              ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+                       📥 9  🛠 2  🔬 2  👤 4  📦 1  💤 2
   t  ➕ New ticket  W  📊 Overview  p  ◀ Prev  o  ✅ OK  s  ⏭ Skip
   l  📥 Inbox  n  ▶ Next
  ? shows every key."
@@ -641,8 +641,8 @@ exports[`every view in the terminal > 80x24: no overflow, no cut button, every b
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
-┃                                                                              ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+                                      👤 2
   t  ➕ New ticket  W  📊 Overview  p  ◀ Prev  o  ✅ OK  s  ⏭ Skip
   l  📥 Inbox  n  ▶ Next
  ? shows every key."
@@ -1414,8 +1414,8 @@ exports[`every view in the terminal > 140x40: no overflow, no cut button, every 
 │                                                │┃                                                                                        ┃
 │                                                │┃                                                                                        ┃
 │                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
 └────────────────────────────────────────────────┘┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+                                                                📥 12  🛠 1
   t  ➕ New ticket  W  📊 Overview  p  ◀ Prev  l  📥 Inbox
  ? shows every key."
 `;
@@ -1500,8 +1500,8 @@ exports[`every view in the terminal > 140x40: no overflow, no cut button, every 
 │                                                │┃                                                                                        ┃
 │                                                │┃                                                                                        ┃
 │                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
 └────────────────────────────────────────────────┘┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+                                                     📥 9  🛠 2  🔬 2  👤 4  📦 1  💤 2
   t  ➕ New ticket  W  📊 Overview  p  ◀ Prev  o  ✅ OK  s  ⏭ Skip  l  📥 Inbox  n  ▶ Next
  ? shows every key."
 `;
@@ -2403,8 +2403,8 @@ exports[`every view in the terminal > 140x40: no overflow, no cut button, every 
 │                                                │┃                                                                                        ┃
 │                                                │┃                                                                                        ┃
 │                                                │┃                                                                                        ┃
-│                                                │┃                                                                                        ┃
 └────────────────────────────────────────────────┘┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+                                                                    👤 2
   t  ➕ New ticket  W  📊 Overview  p  ◀ Prev  o  ✅ OK  s  ⏭ Skip  l  📥 Inbox  n  ▶ Next
  ? shows every key."
 `;

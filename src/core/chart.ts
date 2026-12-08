@@ -22,6 +22,13 @@ export interface Claimable {
   when?: Ref;
 }
 
+/** The cells of the owner's bar, in its order. */
+export const GROUPS = ["queued", "building", "testing", "owner", "release", "parked"] as const;
+export type Group = (typeof GROUPS)[number];
+
+/** The cell a state's tickets are counted in; none: not counted. */
+export const groupOf = (m: StateMeta): Group | undefined => m.group ?? (m.claimable ? "queued" : m.inbox ? "owner" : m.parked ? "parked" : undefined);
+
 export interface StateMeta {
   /** The tracker label of the state; none for the closed state. */
   label?: string;
@@ -42,6 +49,8 @@ export interface StateMeta {
   review?: boolean;
   /** A ticket here is not tested yet: the tested tag stops before its commits (feature releases). */
   untested?: boolean;
+  /** The cell of the owner's bar a ticket here is counted in; none: `groupOf` reads it from the fields above. */
+  group?: Group;
   /** Feature terms that must hold for the state to exist (docs/flows.md, "Features"). */
   features?: string | string[];
 }
@@ -173,6 +182,7 @@ export function flowProblems(chart: Chart, options: FlowOptions, guards: string[
       if (labels.has(m.label)) errs.push(`State '${s}' reuses the label '${m.label}' of '${labels.get(m.label)}'.`);
       labels.set(m.label, s);
     } else if (!m.closed) errs.push(`State '${s}' has no meta.label.`);
+    if (m.group !== undefined && !GROUPS.includes(m.group)) errs.push(`State '${s}' has the unknown meta.group '${m.group}' (one of ${GROUPS.join(", ")}).`);
     for (const r of [m.holder, m.claimable?.role]) if (r && !roles.includes(r)) errs.push(`State '${s}' names the unknown role '${r}'.`);
     if (m.claimable?.when) for (const g of guardNames(m.claimable.when)) if (!guards.includes(g)) errs.push(`State '${s}': unknown guard '${g}' in meta.claimable.when.`);
     for (const a of [...list(node.entry), ...list(node.exit)])

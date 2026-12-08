@@ -305,6 +305,16 @@ function table(o: Out, t: NonNullable<Extract<Block, { table: unknown }>["table"
   const natural = Array.from({ length: cols }, (_, c) =>
     Math.max(width(t.head?.[c] ?? ""), ...rows.map((r) => (r.cells[c] ? width(r.cells[c].map((x) => x.t).join("")) : 0))),
   );
+  if (t.align === "center" && !btnW && !t.head) {
+    // rows of figures: each in the middle of the pane, wrapped where it does not fit
+    for (const r of rows) {
+      const rs = r.cells.flatMap((c, i) => (i ? [{ t: "  ", s: 0 }, ...c] : c));
+      const tw = width(rs.map((x) => x.t).join(""));
+      if (tw > w) wrap(o, rs, w);
+      else o.push([{ t: " ".repeat(Math.floor((w - tw) / 2)), s: 0 }, ...rs]);
+    }
+    return;
+  }
   const gaps = cols - 1 + (btnW ? 1 : 0);
   const fits = natural.reduce((a, b) => a + b, 0) + gaps * 2 + btnW <= w;
   if (cols > 1 && (fits || w >= 60)) {

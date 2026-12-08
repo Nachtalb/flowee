@@ -18,6 +18,7 @@ follow them. The building blocks are written once, in `src/envoy/render.ts`; no 
 | Detail most people skip | `details(summary, html)` | folded, like a card's Details |
 | What was wrong | `warning(sentence)` | `<p>⚠️ That does not look like a GitHub token; paste just the token.</p>`, under the text, above the buttons |
 | A list of things | `{table}` | head row, one blue `Open` button per row, like the envoy's 📥 Inbox |
+| A row of figures | `{table}` with `align: "center"`, no head | centred cells, emoji and number only: the bar's `<td align="center">📥 9</td><td align="center">🛠 2</td>` |
 | Buttons | `row(...)` of `btn(label, data)`, `linkBtn(label, url)`, `copyBtn(label, text)` | centred rows in the message body |
 
 ## Layout (the owner's rules)
@@ -47,7 +48,8 @@ and `✖ Cancel` on one row, `« Back` / `« All workspaces` in the menu. Counte
 
 Emoji vocabulary: 🆕 new workspace, ✏️ change, 📂 workspaces, 📥 import, 📤 export, 🔑 secrets and tokens, 🤖 a bot,
 💬 a chat, 👥 a group, 🔀 way of working, 📦 repositories, ⏸ / ▶ paused / running, 🗑 delete, ✅ done or confirm,
-✖ cancelled, ⌛ expired, ⚠️ a problem, 👋 welcome; the envoy's own: 🧪 ❓ ⚖️ 💤 👀 📎 ✨ ➕ 📋 📥 📊 🔎 ⏭ ◀ ▶.
+✖ cancelled, ⌛ expired, ⚠️ a problem, 👋 welcome; the envoy's own: 🧪 ❓ ⚖️ 💤 👀 📎 ✨ ➕ 📋 📥 📊 🔎 ⏭ ◀ ▶, and in the bar's
+row of counts 📥 queued, 🛠 being built, 🔬 being tested, 👤 with the owner, 📦 awaiting release, 💤 postponed.
 
 ## Wording
 
@@ -157,7 +159,7 @@ form:
   order; the bar's buttons have their letter) and by mouse; the focused pane has heavy borders and the selected
   button is drawn reversed, so focus shows without colour too.
 - **No list markup** in the screens: tables as on Telegram (a grid when it fits, else each row's cells joined
-  with ` · ` and wrapped). A ticket's own text keeps its author's list, drawn with `•`.
+  with ` · ` and wrapped; a centred row of figures in the middle of its line, the bar's above its buttons). A ticket's own text keeps its author's list, drawn with `•`.
 - **Typed input that is read is removed**: a token typed in the setup disappears from the conversation and from
   its log once read.
 - **Colours are the terminal's own eight** and only mark meaning (green primary, cyan keys and folds, red an

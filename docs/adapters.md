@@ -82,7 +82,7 @@ A chat adapter implements `Chat` (`src/ports/chat.ts`):
 - `view(to, view, {forceReply?, placeholder?, replyTo?, keyboard?, removeKeyboard?, quiet?})`, `editView`: every message is a
   view (there is no plain-text method); a `View` is a list of blocks: `{html}` (p, b, i, a, code, pre, details,
   summary; ul/li only inside a ticket's own text), `{buttons}` (a centred row), `{table}` (an optional head, rows
-  of cells each with its own buttons in the same row). A backend with rich messages renders them (Telegram: `sendRichMessage`, `tg-button`); one without
+  of cells each with its own buttons in the same row; `align: "center"` centres the cells). A backend with rich messages renders them (Telegram: `sendRichMessage`, `tg-button`); one without
   renders `plain(view)` (text plus keyboard rows, exported by the port) and fakes `details` by showing it.
 - `remove`, `dropButtons`, `react`,
   `answer(query, toast?)`, `setCommands(commands, to?)`, `download(file)` (never put a token in an error).

@@ -103,6 +103,12 @@ describe("bar and lists", () => {
       '<tg-button-row align="center"><tg-button type="callback_data" data="t">➕ New ticket</tg-button><tg-button type="callback_data" data="W:0">📊 Overview</tg-button></tg-button-row><tg-button-row align="center"><tg-button type="callback_data" data="p">◀ Prev</tg-button><tg-button type="callback_data" data="k">✅ OK</tg-button><tg-button type="callback_data" data="s">⏭ Skip</tg-button><tg-button type="callback_data" data="L:0">📥 Inbox</tg-button><tg-button type="callback_data" data="n">▶ Next</tg-button></tg-button-row>',
     );
     expect(nav(undefined, 3).startsWith("<p>3 open</p>")).toBe(true);
+    const T = '<table bordered striped compact><tr><td align="center">📥 9</td><td align="center">🛠 2</td><td align="center">🔬 2</td><td align="center">👤 4</td><td align="center">📦 1</td><td align="center">💤 2</td></tr></table>';
+    const all = { parked: 2, release: 1, owner: 4, testing: 2, building: 2, queued: 9 };
+    expect(nav(977, 3, all).startsWith(`${T}<tg-button-row`)).toBe(true);
+    expect(nav(undefined, 3, all).startsWith(`<p>3 open</p>${T}<tg-button-row`)).toBe(true);
+    expect(nav(undefined, 0, { queued: 1, testing: 0 })).toContain('<p>✨ Inbox empty</p><table bordered striped compact><tr><td align="center">📥 1</td></tr></table><tg-button-row');
+    expect(nav(977, 3, {})).not.toContain("<table");
     const empty = nav(977, 0);
     expect(empty.startsWith("<p>✨ Inbox empty</p>")).toBe(true);
     expect(empty).not.toContain('data="n"');

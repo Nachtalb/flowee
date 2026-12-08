@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { richHtml } from "../src/adapters/chat-telegram";
 import { texts as textsOf } from "../src/config/registry";
 import { SLOT } from "../src/core/repos";
+import { counts } from "../src/envoy/envoy";
 import { nav as navV, newBar as newBarV, okRow as okRowV } from "../src/envoy/render";
 import workspaces from "./workspaces.json";
 import type { FakeGitHub, FakePaste, FakeTelegram } from "./fake";
@@ -160,9 +161,9 @@ describe("the bar (21-28)", () => {
     const [c, b] = rich();
     expect(c.reply_markup).toEqual({ force_reply: true, input_field_placeholder: "Your test result…" });
     expect(html(c)).toContain("<details open><summary>Details</summary><p><b>Changed:</b></p><p>Lessons load faster</p>");
-    expect(html(b)).toBe(nav(1, 1));
+    expect(html(b)).toBe(nav(1, 1, { owner: 1 }));
     expect(html(b)).toBe(
-      '<tg-button-row align="center"><tg-button type="callback_data" data="t">➕ New ticket</tg-button><tg-button type="callback_data" data="W:0">📊 Overview</tg-button></tg-button-row><tg-button-row align="center"><tg-button type="callback_data" data="p">◀ Prev</tg-button><tg-button type="callback_data" data="k">✅ OK</tg-button><tg-button type="callback_data" data="s">⏭ Skip</tg-button><tg-button type="callback_data" data="L:0">📥 Inbox</tg-button><tg-button type="callback_data" data="n">▶ Next</tg-button></tg-button-row>',
+      '<table bordered striped compact><tr><td align="center">👤 1</td></tr></table><tg-button-row align="center"><tg-button type="callback_data" data="t">➕ New ticket</tg-button><tg-button type="callback_data" data="W:0">📊 Overview</tg-button></tg-button-row><tg-button-row align="center"><tg-button type="callback_data" data="p">◀ Prev</tg-button><tg-button type="callback_data" data="k">✅ OK</tg-button><tg-button type="callback_data" data="s">⏭ Skip</tg-button><tg-button type="callback_data" data="L:0">📥 Inbox</tg-button><tg-button type="callback_data" data="n">▶ Next</tg-button></tg-button-row>',
     );
     expect(b.reply_parameters).toEqual({ message_id: c.id, allow_sending_without_reply: true });
     await hook(msg("/start"));
@@ -173,6 +174,42 @@ describe("the bar (21-28)", () => {
     await hook(msg("/start"));
     expect(rich().map(html)).toEqual([nav(undefined, 0)]);
     expect(html(rich()[0]).startsWith("<p>✨ Inbox empty</p>")).toBe(true);
+  });
+
+  it("the bar counts the open tickets per group, from the mirror alone (21)", async () => {
+    const states = ["needs triage", "ready", "ready", "back to development", "ready for testing", "board review", "in development", "testing", "testing", "postponed"];
+    states.forEach((s, i) => gh.add({ number: i + 2, state_label: s }));
+    // no state and two states: the board's to fix
+    gh.add({ number: 20 });
+    gh.add({ number: 21, state_label: ["ready", "testing"] });
+    await claim(2, "board", "board");
+    await escalated(1);
+    await inFlow((f) => f.cron());
+    const row = (m: Record<string, any>) => html(m).match(/<table.*<\/table>/)?.[0];
+    const TABLE = (...cells: string[]) => `<table bordered striped compact><tr>${cells.map((c) => `<td align="center">${c}</td>`).join("")}</tr></table>`;
+    const before = gh.auth.length;
+    const { bar } = await start();
+    await hook(press("L:0", bar));
+    await hook(press("b", bar));
+    expect(gh.auth.length).toBe(before);
+    const back = tg.of("editMessageText").at(-1) as never;
+    expect(html(back)).toBe(nav(1, 1, { queued: 8, building: 1, testing: 2, owner: 1, parked: 1 }));
+    expect(row(back)).toBe(TABLE("📥 8", "🛠 1", "🔬 2", "👤 1", "💤 1"));
+    // ready -> in development: one less queued, one more being built, at the next redraw
+    gh.issues.get(3)!.labels = [{ name: "in development" }];
+    gh.issues.get(11)!.state = "closed";
+    await inFlow((f) => f.cron());
+    await hook(press("s", bar));
+    expect(row(rich().at(-1) as never)).toBe(TABLE("📥 7", "🛠 2", "🔬 2", "👤 1"));
+  });
+
+  it("the groups come from the flow's state meta: the samples extension, a flow holding releases (21)", async () => {
+    const { keyed, relmain } = setup();
+    ["needs samples", "in procurement", "in procurement", "samples unobtainable", "ready"].forEach((s) => keyed.add({ state_label: s }));
+    expect(await inFlow((f) => counts(f), "keyed")).toEqual({ queued: 2, building: 2, owner: 1 });
+    ["awaiting release", "testing"].forEach((s) => relmain.add({ state_label: s }));
+    expect(await inFlow((f) => counts(f), "relmain")).toEqual({ testing: 1, release: 1 });
+    expect(await inFlow((f) => f.flow.states.includes("awaiting release"))).toBe(false);
   });
 
   it("plain messages under the card are collected; ▶ Next sends them (23, 35)", async () => {
@@ -248,8 +285,10 @@ describe("the bar (21-28)", () => {
     expect(html(page2)).not.toContain("<td>1</td>");
     await hook(press("o:9:9"));
     expect(html(rich().at(-2) as never)).toContain("#9</a>");
+    // the counts are the open tickets as last listed
+    await inFlow((f) => f.cron());
     await hook(press("b", list.id));
-    expect(html(tg.of("editMessageText").at(-1) as never)).toBe(nav(9, 9));
+    expect(html(tg.of("editMessageText").at(-1) as never)).toBe(nav(9, 9, { owner: 9 }));
   });
 
   it("📊 Overview and /overview: every open ticket, who has it, in order (56)", async () => {
@@ -317,7 +356,7 @@ describe("the bar (21-28)", () => {
     await hook(press("W:1", view.id));
     expect(html(tg.of("editMessageText").at(-1) as never)).toContain("<td>9</td><td>in development</td><td>developer</td><td></td>");
     await hook(press("b", view.id));
-    expect(html(tg.of("editMessageText").at(-1) as never)).toBe(nav(undefined, 0));
+    expect(html(tg.of("editMessageText").at(-1) as never)).toBe(nav(undefined, 0, { building: 9 }));
   });
 
   it("📊 Overview over several repositories shows alias#n (56)", async () => {
@@ -395,7 +434,7 @@ describe("answers (34-42)", () => {
     expect(gh.last(1)).toBe("Ann: Blue.");
     expect(reactions()).toEqual(["👀", "👍"]);
     expect(await status(1)).toBe("answered");
-    expect(html(rich().at(-1) as never)).toBe(nav(undefined, 0));
+    expect(html(rich().at(-1) as never)).toBe(nav(undefined, 0, { owner: 1 }));
   });
 
   it("not recorded: the warning as a reply, 👎, open again (37)", async () => {

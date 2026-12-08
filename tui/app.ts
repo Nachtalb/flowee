@@ -634,7 +634,8 @@ export class App {
     if (this.signin) return this.drawSignin(sc);
     this.drawHeader(sc);
     const barRows = this.barLines(sc.w);
-    const bodyH = sc.h - 2 - barRows.length;
+    const counts = this.barCounts(sc.w);
+    const bodyH = sc.h - 2 - barRows.length - counts.length;
     const wide = sc.w >= 100;
     // the setup has no inbox: its screens take the whole width
     if (this.setup) this.drawFocus(sc, 0, 1, sc.w, bodyH);
@@ -647,6 +648,10 @@ export class App {
       this.drawInbox(sc, 0, 1, sc.w, ih);
       this.drawFocus(sc, 0, 1 + ih, sc.w, bodyH - ih);
     }
+    counts.forEach((l, i) => {
+      let cx = 0;
+      for (const seg of l) cx = sc.put(cx, sc.h - 1 - barRows.length - counts.length + i, seg.t, this.c(seg.s), sc.w);
+    });
     this.drawBar(sc, sc.h - 1 - barRows.length, barRows);
     this.drawStatus(sc, sc.h - 1);
     if (this.overlay) this.drawOverlay(sc);
@@ -824,6 +829,12 @@ export class App {
       const cell = row[x + 2 + cc];
       if (cell) sc.mark(x + 2 + cc, yy, 1, REV);
     }
+  }
+
+  /** The bar's centred row of figures (the open tickets per group), for the line above its buttons. */
+  private barCounts(w: number): Line[] {
+    const t = (this.conv.bar()?.view ?? []).filter((b) => "table" in b && b.table.align === "center");
+    return t.length ? layout(t, w).lines.filter((l) => l.length) : [];
   }
 
   private barLines(w: number): { b: Button; key?: string; text: string }[][] {
