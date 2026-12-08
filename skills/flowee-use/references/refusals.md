@@ -43,7 +43,7 @@ local refusal (the client itself) has no code.
 | `set FLOWEE_AS or agent in .flowee.toml` / `set FLOWEE_URL …` / `set FLOWEE_TOKEN or key_file …` / `missing <file> (or FLOWEE_TOKEN)` | the clone is not set up; stop and report |
 | `the gates have not passed on this exact tree: run flowee.py gates first` | run `gates`, then `commit` without changing files in between |
 | `pass needs green gates on a clean HEAD` | commit or stash local changes, run `gates`, pass again |
-| `one line only` / `message must be type(scope): subject …` / `the message names #7, the ticket is #12` | fix the message |
+| `one line only` / `message must be type(scope): subject …` / `the message names #7, the ticket is #12` / `the message is 73 characters with its ticket suffix, the limit is 72 …` | fix the message |
 | `nothing staged` | name the paths: `commit N MSG path…` |
 | `the commit came out unsigned and was undone` | make the signing key available, commit again |
 | `rebase onto main conflicts, nothing pushed` | resolve the conflict keeping both sides' intent, gates, push |

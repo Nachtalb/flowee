@@ -19,6 +19,7 @@ key_file = "~/.secrets/flowee/{workspace}/key"           # the project key, outs
 main_branch = "main"
 ticket_suffix = " (#{n})"
 busy_hours = 2
+# subject_max = 72   # most characters of a commit message, ticket suffix included; unset: no limit
 # commit_types = ["feat", "fix", "docs", "test", "refactor", "perf", "build", "chore", "style"]
 # git_config = ["credential.helper=!/usr/bin/gh auth git-credential"]   # -c values for fetch and push
 

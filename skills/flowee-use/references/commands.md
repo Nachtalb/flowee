@@ -83,7 +83,8 @@ come on stdin. Output is the API's JSON without `ok`. Which commands exist depen
 `.flowee.toml` in the repository root (or the file `FLOWEE_CONFIG` names): `url`, `workspace`, `key_file` (the
 project key; `{workspace}`), `agent` (your name; the former `instance` is read too), `secret_file` (an agent's own
 secret: strict mode or the former way; template with `{workspace}`, `{instance}`), `main_branch`, `commit_types`, `ticket_suffix`,
-`busy_hours`, `git_config` (extra `-c` values for fetch and push), `[[gates]]` (`name`, `dir`, `cmd`). Environment
+`subject_max` (optional: the most characters of the one-line message, ticket suffix included; `commit` refuses a
+longer one, `push` a longer outgoing subject), `busy_hours`, `git_config` (extra `-c` values for fetch and push), `[[gates]]` (`name`, `dir`, `cmd`). Environment
 wins: `FLOWEE_URL`, `FLOWEE_WORKSPACE`, `FLOWEE_AS` (your agent's name, sent as `X-Flowee-Agent`), `FLOWEE_TOKEN`
 (the key or secret). Gate logs go under `FLOWEE_GATES_LOGS` (default
 the temp directory).

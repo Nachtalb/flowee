@@ -43,7 +43,8 @@ The instance (no secret needed):
 
 Configuration: .flowee.toml in the repository root (FLOWEE_CONFIG names another file), see docs/api.md.
   url, workspace, key_file (the project key), agent (this clone's agent name), main_branch, commit_types,
-  ticket_suffix, busy_hours, git_config, [[gates]]; secret_file (+ instance): an agent with its own secret instead
+  ticket_suffix, subject_max, busy_hours, git_config, [[gates]]; secret_file (+ instance): an agent with its own
+  secret instead
 Environment wins over the file: FLOWEE_URL, FLOWEE_WORKSPACE, FLOWEE_AS (the agent), FLOWEE_TOKEN (key or secret).
 `-h`/`--help` anywhere prints this; an unknown flag is refused; a value starting with - goes after `--`.
 Exit: 0 ok, 2 refused, 1 failure, 3 `next` found nothing.
@@ -350,7 +351,14 @@ def check_message(n, msg):
     types = "|".join(map(re.escape, setting("commit_types", TYPES)))
     if not re.match(rf"^({types})(\([\w./-]+\))?!?: \S.*$", msg):
         raise Refused(f"message must be `type(scope): subject`, type one of {' '.join(setting('commit_types', TYPES))}")
+    if too_long(msg):
+        raise Refused(f"the message is {len(msg)} characters with its ticket suffix, the limit is {setting('subject_max')}: shorten it")
     return msg
+
+
+def too_long(subject):
+    limit = setting("subject_max")
+    return bool(limit) and len(subject) > int(limit)
 
 
 def sign_args():
@@ -384,6 +392,8 @@ def check_mine(base):
         body = git("log", "-1", "--format=%b", sha)
         if sig == "N" or body or not re.search(tag_re() + "$", subj):
             raise Refused(f"{sha[:10]} is unsigned, has a body or lacks '{suffix('N')}': fix it before pushing")
+        if too_long(subj):
+            raise Refused(f"the subject of {sha[:10]} is {len(subj)} characters, the limit is {setting('subject_max')}: shorten it before pushing")
     return mine
 
 

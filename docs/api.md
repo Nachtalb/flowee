@@ -347,6 +347,7 @@ agent = "dev1"                                       # this clone's agent (or FL
 main_branch = "main"
 commit_types = ["feat", "fix", "docs", "test", "refactor", "perf", "build", "chore", "style"]
 ticket_suffix = " (#{n})"
+# subject_max = 72                                   # most characters of the one-line message, suffix included; unset: no limit
 busy_hours = 2
 git_config = ["credential.helper=!/usr/bin/gh auth git-credential"]   # -c values for fetch and push
 

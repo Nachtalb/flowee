@@ -506,6 +506,18 @@ class Local(unittest.TestCase):
         with self.assertRaises(flowee.Refused):
             flowee.check_message(7, "wip: x [GH-8]")
 
+    def test_subject_max_counts_the_final_message(self):
+        flowee._config = {}
+        self.assertEqual(len(flowee.check_message(7, "fix(web): " + "x" * 200)), 215)
+        flowee._config = {"subject_max": 72}
+        at = "fix(web): " + "x" * 57  # 67 + " (#7)" = 72
+        for msg in (at, at + " (#7)", at[:-1] + "ü"):
+            self.assertEqual(len(flowee.check_message(7, msg)), 72)
+        for msg in (at + "x", at + "x (#7)"):
+            with self.assertRaises(flowee.Refused) as r:
+                flowee.check_message(7, msg)
+            self.assertEqual(str(r.exception), "the message is 73 characters with its ticket suffix, the limit is 72: shorten it")
+
     def test_alias_tickets_of_several_repositories(self):
         flowee._config = {}
         self.assertEqual([flowee.ref(x) for x in ("7", "#7", "app#7")], [7, 7, "app#7"])
@@ -692,6 +704,36 @@ class GitSteps(unittest.TestCase):
         self.g("commit", "-q", "-S", "-m", "feat(x): no ticket")
         with self.assertRaises(flowee.Refused):
             flowee.cmd_push()
+
+    def test_subject_max_refuses_commit_and_push(self):
+        long = "fix(x): " + "y" * 60  # 68 + " (#5)" = 73
+        os.chdir(self.d / "b")
+        before = self.g("rev-parse", "HEAD").strip()
+        (self.d / "b/h").write_text("b\n")
+        self.green()
+        flowee._config = {"main_branch": "main", "subject_max": 72}
+        with self.assertRaises(flowee.Refused) as r:
+            flowee.cmd_commit(5, long, ["h"])
+        self.assertIn("73 characters", str(r.exception))
+        self.assertIn("limit is 72", str(r.exception))
+        self.assertEqual(self.g("rev-parse", "HEAD").strip(), before)
+        with contextlib.redirect_stdout(io.StringIO()):
+            flowee.cmd_commit(5, long[:-1], ["h"])
+        self.g("commit", "-q", "-S", "--amend", "-m", long + " (#5)")
+        sha = self.g("rev-parse", "HEAD").strip()[:10]
+        with self.assertRaises(flowee.Refused) as r:
+            flowee.cmd_push()
+        self.assertEqual(str(r.exception), f"the subject of {sha} is 73 characters, the limit is 72: shorten it before pushing")
+        self.g("switch", "-q", "-c", "flowee/5")
+        with self.assertRaises(flowee.Refused) as r:
+            flowee.cmd_push()
+        self.assertIn(f"{sha} is 73 characters", str(r.exception))
+        self.assertEqual(self.g("ls-remote", "--heads", "origin").split(), [before, "refs/heads/main"])
+        flowee._config = {"main_branch": "main"}
+        self.g("switch", "-q", "main")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(flowee.cmd_push(), 0)
+        self.assertEqual(self.g("ls-remote", "origin", "refs/heads/main").split()[0], self.g("rev-parse", "HEAD").strip())
 
     def test_gates_come_from_the_config_and_keep_their_own_logs(self):
         os.chdir(self.d / "a")
