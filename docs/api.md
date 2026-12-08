@@ -334,7 +334,7 @@ curl -fsS -H 'content-type: application/json' --data @workspace.json https://<in
 `agents add ROLE [NAME]`, `agents rename OLD NEW`, `agents pause|resume|remove NAME`, with the project key; `agents
 add` with a name is idempotent: an agent of that name and role exits 0; in strict mode it writes the new agent's
 secret to its `secret_file` with mode 600 and prints only the path), plus the local steps `gates`, `commit`,
-`push`, `busy`, and `version` / `update` against the instance (`GET /version`, `GET /client/flowee.py`; no secret):
+`push`, `busy`, `lock` / `unlock`, and `version` / `update` against the instance (`GET /version`, `GET /client/flowee.py`; no secret):
 `version` prints the client's and the instance's version and says when the served client is newer or differs;
 `update` replaces the file with the served one after checking it parses, atomically, and only when called. It reads `.flowee.toml` in the repository root:
 
@@ -349,6 +349,8 @@ commit_types = ["feat", "fix", "docs", "test", "refactor", "perf", "build", "cho
 ticket_suffix = " (#{n})"
 # subject_max = 72                                   # most characters of the one-line message, suffix included; unset: no limit
 busy_hours = 2
+# lock_dir = "~/.flowee/locks"                       # the directory every clone on the machine shares (`lock`, `unlock`)
+# lock_hours = 2                                     # age after which a lock is taken over; unset: busy_hours
 git_config = ["credential.helper=!/usr/bin/gh auth git-credential"]   # -c values for fetch and push
 
 [[gates]]
@@ -370,14 +372,21 @@ the ticket's branch with `branch N`, so `pass` sends its head as the build. Samp
 |---|---|
 | everyone | `whoami`, `queue`, `show N`, `next`, `heartbeat N`, `release N`, `file TITLE` |
 | the project key | `roles`, `agents`, `agents add ROLE [NAME]`, `agents rename OLD NEW`, `agents pause\|resume\|remove NAME` |
-| developer | `gates`, `commit N MSG`, `push`, `handoff N`, `stuck N`; with pull requests `branch N`, `pr N`, `checks N`, `merge N` |
-| tester | `gates`, `pass N [--owner-check]`, `fail N`, `stuck N` |
+| developer | `gates`, `commit N MSG`, `push`, `handoff N`, `stuck N`, `lock NAME`, `unlock NAME`; with pull requests `branch N`, `pr N`, `checks N`, `merge N` |
+| tester | `gates`, `pass N [--owner-check]`, `fail N`, `stuck N`, `lock NAME`, `unlock NAME` |
 | board | `triage N`, `spec N`, `sendback N`, `rework N`, `retest N`, `escalate N`, `approve N`, `drop N`, `postpone N`, `resume N`; `needsamples N`, `checked N` |
 | sampler | `found N PATH…`, `unobtainable N` |
 | owner | `answer N` (usually through the chat) |
 
 Comments and bodies come on stdin. `busy` tells whether the clone has fresh uncommitted work (younger than
-`busy_hours`), so a scheduler can skip a run while the previous one is still at work. With a `[waker]` table the
+`busy_hours`), so a scheduler can skip a run while the previous one is still at work. `lock NAME` takes a
+machine-wide lock for the clone's agent, for a resource several agents on one machine share (a test VM, an
+emulator, a desktop session); it is local, needs no `url` or key and never waits. One lock is the file
+`<lock_dir>/<NAME>` holding the holder's name, its age the file's; `NAME` is lower-case words and digits joined by
+`-`. Exit 0 when the name was free or the caller holds it already (the age restarts, so a long run keeps its lock);
+exit 2 with `refused: NAME is held by <agent> for <m> min` while another agent holds it; a lock older than
+`lock_hours` is taken over. `unlock NAME` releases it: exit 0 when the caller held it or nobody did, exit 2 when
+another agent holds it. With a `[waker]` table the
 client wakes the agents a command's `wake` names, and `sync [--dry-run]` makes cards for `GET /v1/ready`
 (docs/agents/README.md, "Woken instead of scheduled").
 

@@ -188,7 +188,7 @@ class Remote(unittest.TestCase):
         for c in ("whoami", "queue", "show", "next", "heartbeat", "release", "file", "handoff", "pass", "fail", "stuck",
                   "triage", "spec", "sendback", "rework", "retest", "escalate", "approve", "drop", "postpone", "resume",
                   "answer", "found", "unobtainable", "needsamples", "checked", "merge", "branch", "pr", "checks",
-                  "roles", "agents", "gates", "commit", "push", "busy", "version", "update", "sync"):
+                  "roles", "agents", "gates", "commit", "push", "busy", "lock", "unlock", "version", "update", "sync"):
             for argv in ((c, "--help"), (c, "4", "-h"), (c, "4", "--help")):
                 rc, out, _ = call(*argv)
                 self.assertEqual((rc, out.splitlines()[0]), (0, flowee.__doc__.splitlines()[0]), argv)
@@ -539,6 +539,109 @@ class Local(unittest.TestCase):
         self.assertEqual((ok, failed), (False, "two"))
         self.assertEqual(sorted(p.name for p in (self.d / "logs").iterdir()), ["one.log", "two.log"])
         self.assertIn("boom", (self.d / "logs/two.log").read_text())
+
+
+class Locks(unittest.TestCase):
+    """lock / unlock: scratch lock directories only, no url, key or network."""
+
+    def setUp(self):
+        self.d = Path(tempfile.mkdtemp(prefix="flowee-locks-"))
+        self.locks = self.d / "locks"
+        self.env = dict(os.environ)
+        for k in [k for k in os.environ if k.startswith("FLOWEE_")]:
+            del os.environ[k]
+        flowee._config = {"lock_dir": str(self.locks)}
+
+    def tearDown(self):
+        os.environ.clear()
+        os.environ.update(self.env)
+        flowee._config = None
+        shutil.rmtree(self.d, ignore_errors=True)
+
+    def as_(self, who, *argv):
+        os.environ["FLOWEE_AS"] = who
+        return call(*argv)
+
+    def age(self, name, minutes):
+        t = time.time() - minutes * 60
+        os.utime(self.locks / name, (t, t))
+
+    def test_one_holder_until_it_unlocks(self):
+        self.assertEqual(self.as_("a", "lock", "vm"), (0, "locked vm", ""))
+        self.assertEqual((self.locks / "vm").read_text(), "a\n")
+        self.age("vm", 7)
+        self.assertEqual(self.as_("b", "lock", "vm"), (2, "", "refused: vm is held by a for 7 min"))
+        self.assertEqual(self.as_("b", "unlock", "vm"), (2, "", "refused: vm is held by a for 7 min"))
+        self.assertEqual((self.locks / "vm").read_text(), "a\n")
+        self.assertEqual(self.as_("a", "lock", "vm"), (0, "locked vm", ""))  # the holder again: the age restarts
+        self.assertLess(time.time() - (self.locks / "vm").stat().st_mtime, 60)
+        self.assertEqual(self.as_("a", "unlock", "vm"), (0, "unlocked vm", ""))
+        self.assertEqual(self.as_("b", "unlock", "vm"), (0, "vm was free", ""))
+        self.assertEqual(self.as_("b", "lock", "vm"), (0, "locked vm", ""))
+        self.assertEqual((self.locks / "vm").read_text(), "b\n")
+
+    def test_an_old_lock_is_taken_over(self):
+        self.as_("a", "lock", "vm")
+        self.age("vm", 119)
+        self.assertEqual(self.as_("b", "lock", "vm")[0], 2)  # busy_hours' default, 2 h
+        self.age("vm", 121)
+        self.assertEqual(self.as_("b", "unlock", "vm")[0], 2)
+        self.assertEqual(self.as_("b", "lock", "vm"), (0, "locked vm (taken over from a after 121 min)", ""))
+        self.assertEqual((self.locks / "vm").read_text(), "b\n")
+        flowee._config |= {"busy_hours": 1}
+        self.age("vm", 61)
+        self.assertEqual(self.as_("a", "lock", "vm")[0], 0)
+        flowee._config |= {"lock_hours": 3}
+        self.age("vm", 121)
+        self.assertEqual(self.as_("b", "lock", "vm")[0], 2)
+        self.age("vm", 181)
+        self.assertEqual(self.as_("b", "lock", "vm")[0], 0)
+
+    def test_bad_names_and_no_agent_write_nothing(self):
+        for c in ("lock", "unlock"):
+            for bad in ("Vm", "../x", "a/b", "", "a--b", "-a", "a-", ".guard", "a b"):
+                rc, out, err = self.as_("a", c, "--", bad)
+                self.assertEqual((rc, out), (2, ""), bad)
+                self.assertIn("is no lock name", err)
+            self.assertEqual(self.as_("a", c)[0], 2)
+            del os.environ["FLOWEE_AS"]
+            rc, _, err = call(c, "vm")
+            self.assertEqual((rc, err), (2, "refused: set FLOWEE_AS or `agent` in .flowee.toml (e.g. board, dev1, tester or owner)"))
+        self.assertFalse(self.locks.exists())
+
+    def test_concurrent_callers_one_wins(self):
+        cfg = self.d / "flowee.toml"
+        cfg.write_text(f'lock_dir = "{self.locks}"\n')
+        env = dict(os.environ, FLOWEE_CONFIG=str(cfg))
+
+        def race():
+            ps = [subprocess.Popen([sys.executable, str(HERE / "flowee.py"), "lock", "vm"], env=dict(env, FLOWEE_AS=f"dev{i}"),
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for i in range(8)]
+            done = [(*p.communicate(), p.returncode) for p in ps]
+            won = [i for i, r in enumerate(done) if r[2] == 0]
+            self.assertEqual(sorted(r[2] for r in done), [0] + [2] * 7, done)
+            self.assertEqual((self.locks / "vm").read_text(), f"dev{won[0]}\n")
+            for _, err, rc in done:
+                if rc:
+                    self.assertEqual(err.strip(), f"refused: vm is held by dev{won[0]} for 0 min")
+
+        race()  # a free name
+        (self.locks / "vm").write_text("gone\n")
+        self.age("vm", 500)
+        race()  # an expired lock
+
+    def test_two_clones_share_the_lock_dir_of_their_config(self):
+        run = lambda who, *a: subprocess.run([sys.executable, str(HERE / "flowee.py"), *a], cwd=self.d / who, capture_output=True, text=True)
+        for who in ("a", "b"):
+            (self.d / who).mkdir()
+            subprocess.run(["git", "init", "-q"], cwd=self.d / who, check=True)
+            (self.d / who / ".flowee.toml").write_text(f'agent = "{who}"\nlock_dir = "{self.locks}"\n')
+        self.assertEqual(run("a", "lock", "vm").returncode, 0)
+        r = run("b", "lock", "vm")
+        self.assertEqual((r.returncode, r.stderr.strip()), (2, "refused: vm is held by a for 0 min"))
+        self.assertEqual(run("a", "unlock", "vm").returncode, 0)
+        self.assertEqual(run("b", "lock", "vm").returncode, 0)
+        self.assertEqual(sorted(p.name for p in self.locks.iterdir()), [".guard", "vm"])
 
 
 @unittest.skipUnless(shutil.which("gpg"), "gpg missing")

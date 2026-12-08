@@ -19,6 +19,10 @@ clone never holds local changes.
 5. `python3 <client> gates` on that HEAD. Red → `fail` with the step and the log tail (if another ticket's commit
    broke it, `fail` anyway and say which commit; the board routes it).
 6. Test for real, as the ticket needs. Screenshots and logs go to your scratch directory; name them in the result.
+   Test equipment several agents on the machine share (a test VM, an emulator): `python3 <client> lock <name>`
+   before you use it. Exit 2 names the agent holding it and for how long: do what needs no equipment first, or end
+   the run (`heartbeat N`); never wait in a loop. `python3 <client> unlock <name>` when you are done with it, and
+   before every hand-over; a lock left behind is taken over after `lock_hours`.
 7. Read the diff of the ticket's commits: files outside the ticket's scope, missing tests for new logic, anything the
    ticket's `## Not` forbids.
 8. Decide:

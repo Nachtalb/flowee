@@ -17,6 +17,8 @@ come on stdin. Output is the API's JSON without `ok`. Which commands exist depen
 | `file TITLE [--repo ALIAS]` | an unrelated problem you found | new ticket in `needs triage`, body on stdin |
 | `version` | after setup, or when a command behaves unexpectedly | the client's and the instance's version (`GET /version`, no secret); names `update` when the instance serves a newer client |
 | `update` | only when asked to update the client | replaces this file with the instance's `/client/flowee.py` after checking it parses; never runs by itself |
+| `lock NAME` | before using a resource the machine's agents share (a test VM, an emulator) | local, no network; exit 0: yours (again by the holder: the age restarts); exit 2 `NAME is held by <agent> for <m> min`: do something else or end the run, never wait in a loop; a lock older than `lock_hours` is taken over |
+| `unlock NAME` | done with the resource, and before every hand-over | exit 0 when you held it or nobody did; exit 2 when another agent holds it (the lock stays) |
 
 ## Developer
 
@@ -84,7 +86,9 @@ come on stdin. Output is the API's JSON without `ok`. Which commands exist depen
 project key; `{workspace}`), `agent` (your name; the former `instance` is read too), `secret_file` (an agent's own
 secret: strict mode or the former way; template with `{workspace}`, `{instance}`), `main_branch`, `commit_types`, `ticket_suffix`,
 `subject_max` (optional: the most characters of the one-line message, ticket suffix included; `commit` refuses a
-longer one, `push` a longer outgoing subject), `busy_hours`, `git_config` (extra `-c` values for fetch and push), `[[gates]]` (`name`, `dir`, `cmd`). Environment
+longer one, `push` a longer outgoing subject), `busy_hours`, `lock_dir` (the lock directory every clone on the
+machine shares; default `~/.flowee/locks`), `lock_hours` (the age after which a lock is taken over; default
+`busy_hours`), `git_config` (extra `-c` values for fetch and push), `[[gates]]` (`name`, `dir`, `cmd`). Environment
 wins: `FLOWEE_URL`, `FLOWEE_WORKSPACE`, `FLOWEE_AS` (your agent's name, sent as `X-Flowee-Agent`), `FLOWEE_TOKEN`
 (the key or secret). Gate logs go under `FLOWEE_GATES_LOGS` (default
 the temp directory).

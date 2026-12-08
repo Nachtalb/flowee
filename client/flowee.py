@@ -30,6 +30,10 @@ Local commands:
   push                  fetch origin + signed rebase onto the main branch, push to origin; a rejected push is retried;
                         on a ticket branch: push that branch (fast-forward only), never the main branch
   busy                  'busy' (exit 2) when uncommitted changes younger than busy_hours exist, else 'idle'
+  lock NAME             take the machine-wide lock NAME (a test VM, an emulator) for this clone's agent; exit 2 with
+                        the holder and the age while another agent holds it; again by the holder: its age restarts;
+                        a lock older than lock_hours is taken over; never waits
+  unlock NAME           release it; exit 2 when another agent holds it; a free name is fine
 Waking agents (optional [waker] in .flowee.toml; without it nothing is woken and agents poll `next`):
   after a command whose answer names `wake`, one card per entry for a free agent of that role
   sync [--dry-run]      GET /v1/ready once, then a card for every ready ticket without an open one, plus re-wakes;
@@ -43,8 +47,8 @@ The instance (no secret needed):
 
 Configuration: .flowee.toml in the repository root (FLOWEE_CONFIG names another file), see docs/api.md.
   url, workspace, key_file (the project key), agent (this clone's agent name), main_branch, commit_types,
-  ticket_suffix, subject_max, busy_hours, git_config, [[gates]]; secret_file (+ instance): an agent with its own
-  secret instead
+  ticket_suffix, subject_max, busy_hours, lock_dir (~/.flowee/locks), lock_hours (busy_hours), git_config,
+  [[gates]]; secret_file (+ instance): an agent with its own secret instead
 Environment wins over the file: FLOWEE_URL, FLOWEE_WORKSPACE, FLOWEE_AS (the agent), FLOWEE_TOKEN (key or secret).
 `-h`/`--help` anywhere prints this; an unknown flag is refused; a value starting with - goes after `--`.
 Exit: 0 ok, 2 refused, 1 failure, 3 `next` found nothing.
@@ -492,6 +496,38 @@ def cmd_busy(now=None):
     return 0
 
 
+def cmd_lock(name, release=False):
+    import fcntl
+    me = instance()
+    if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", name):
+        raise Refused(f"{name!r} is no lock name: use lower-case words and digits joined by -, e.g. test-vm")
+    d = Path(os.path.expanduser(setting("lock_dir", "~/.flowee/locks")))
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / name
+    limit = float(setting("lock_hours", setting("busy_hours", 2))) * 3600
+    with open(d / ".guard", "a") as guard:
+        fcntl.flock(guard, fcntl.LOCK_EX)  # one caller decides at a time, so two cannot both take an expired lock
+        try:
+            holder, age = f.read_text().strip(), time.time() - f.stat().st_mtime
+        except FileNotFoundError:
+            holder, age = "", 0
+        if holder not in ("", me) and (release or age < limit):
+            raise Refused(f"{name} is held by {holder} for {int(age // 60)} min")
+        if release:
+            f.unlink(missing_ok=True)
+            print(f"unlocked {name}" if holder else f"{name} was free")
+        elif f.exists():
+            tmp = d / f".{name}.{os.getpid()}"
+            tmp.write_text(me + "\n")
+            os.replace(tmp, f)
+            print(f"locked {name}" + ("" if holder in ("", me) else f" (taken over from {holder} after {int(age // 60)} min)"))
+        else:
+            with open(os.open(f, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644), "w") as fh:
+                fh.write(me + "\n")
+            print(f"locked {name}")
+    return 0
+
+
 # ---------- agents (the project key) ----------
 
 def cmd_roles(raw=False):
@@ -715,6 +751,8 @@ def main(argv):
         return cmd_push()
     if c == "busy":
         return cmd_busy()
+    if c in ("lock", "unlock"):
+        return cmd_lock(rest[0] if rest else "", c == "unlock")
     if c in ("version", "update"):
         return cmd_version() if c == "version" else cmd_update()
     if c == "roles":
