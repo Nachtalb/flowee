@@ -75,7 +75,7 @@ hand out and keep.
 ## Rights
 
 Who may call what (`test/permissions-api.test.ts` walks every cell). Read: `GET /v1/roles`, `/v1/agents`,
-`/v1/agents/<name>`, `/v1/sync`, `/v1/board`. Manage: `POST /v1/agents`, `PATCH` and `DELETE /v1/agents/<name>`.
+`/v1/agents/<name>`, `/v1/sync`, `/v1/board`, `/v1/ready`. Manage: `POST /v1/agents`, `PATCH` and `DELETE /v1/agents/<name>`.
 Own commands: those `GET /v1/roles` lists for the agent's role (`whoami`, `queue`, `show`, `next`, `heartbeat`
 among them); other commands: the rest of the flow's. ✓: allowed; the role comes from the agent's record.
 
@@ -111,6 +111,7 @@ among them); other commands: the rest of the flow's. ✓: allowed; the role come
 | `GET /v1/queue` | | `role`, `queue: [n…]` (what `next` would hand out), `claim: {n, since, touched} \| null`; board and owner also `inbox: [n…]`; `source: "mirror" \| "tracker"`: from the webhook-fed copy of the open tickets (no tracker call) or a listing of the tracker (docs/webhooks.md) |
 | `GET /v1/sync` | | `sync: {webhooks, repos: [{alias, repo, mode: "webhook" \| "poll", reason?, via?: "api" \| "manual", missing?, url?, lastDelivery?, lastListing?}]}`: how each repository learns of changes |
 | `GET /v1/board` | | `tickets: [{n, url, status}]` by ticket: every ticket the mirror knows (docs/webhooks.md), open ones and those it saw close; `status` is the board column of its state (the chart's `meta.status`, as `tracker.project` sets it; closed: `Done`), `null` without one. No tracker call, so a board sync kept outside the instance can poll it |
+| `GET /v1/ready` | | `ready: [{n, role, state, key, since}]`: every role's work that `next` would hand out to an agent holding nothing (claimable states, their guards, no claimed ticket; per role in `next`'s order; the owner role never); `held: [{n, role, agent, touched, expires}]`: the claims and when their lease lapses; `agents: [{name, role, paused, holds}]`; `source` as in `queue`. It claims nothing and changes no agent's `seen`; from the mirror where webhooks keep it current, no tracker call |
 | `GET /v1/show?n=N` | | `n`, `title`, `state`, `claim`, `depends_on`, `blocked_by`, `commits`, `origin` (board review), `answers: [{ts, text}]` |
 | `POST /v1/next` | `{}` | `ticket: {n, title, state, resumed, origin?, answers?}` or `ticket: null` |
 | `POST /v1/heartbeat` | `{n}` | `touched` |
@@ -129,6 +130,15 @@ among them); other commands: the rest of the flow's. ✓: allowed; the role come
 | `POST /telegram` | a Telegram update | the chat webhook (`X-Telegram-Bot-Api-Secret-Token`) |
 | `GET /setup` | | per workspace: the profile/webhook steps run (the deploy calls it); a standalone workspace takes the request's origin as the base of its webhook address |
 | `POST /hooks/<workspace>/<alias>` | a tracker's webhook delivery | `200 ok` (also a redelivery, and in a paused workspace), `401` with no body for a wrong or missing signature/token or an unknown hook, `413` over 5 MB; the work runs after the response (docs/webhooks.md) |
+
+A command that moves a ticket or drops its claim (`handoff`, `fail`, `stuck`, `release`, `triage`, `escalate`, `pass`,
+…) and `file` also answer `wake: [{role, n, key}]`: the roles that can now take the ticket with `next`, by the same
+rule as `GET /v1/ready` (`[]` when nobody can: closed, with the owner, a dependency still open). `next` and commands
+that leave state and claim as they were answer no `wake`. `key` is `flowee:<workspace>:<n>:<seq>`, one per
+becoming-ready: `seq` goes up each time the ticket enters a state, loses its claim (`release`, a lapsed lease, a removed
+agent), or `GET /v1/ready` first sees it in a state other than the last one recorded (a label set by hand); the same
+becoming-ready keeps its key, in the answer and in `GET /v1/ready` alike, so a waker that creates one job per key never
+starts two. Old clients ignore the field.
 
 ## States and transitions (trunk)
 

@@ -21,14 +21,14 @@ describe("a workspace with a GitHub and a GitLab repository", () => {
     const w = (await x("dev1", "next", {})).body.ticket;
     expect(w).toMatchObject({ n: "web#1", state: "in development" });
     const ws = mixweb.commit("feat: web (#1)");
-    expect((await x("dev1", "handoff", { n: "web#1", comment: "done" })).body).toEqual({ ok: true, state: "ready for testing", commits: [ws] });
+    expect((await x("dev1", "handoff", { n: "web#1", comment: "done" })).body).toEqual({ ok: true, state: "ready for testing", commits: [ws], wake: [{ role: "tester", n: "web#1", key: "flowee:mixed:web#1:2" }] });
 
     expect((await x("dev1", "next", {})).body.ticket).toMatchObject({ n: "api#1", state: "in development" });
     expect(glmix.label(1)).toEqual(["in development"]);
     expect(glmix.issues.get(1)?.assignees).toEqual([]);
     expect((await x("dev1", "handoff", { n: "api#1", comment: "done" })).body.message).toBe("No new commit on main ends with (#1) or (api#1); push first.");
     const a = glmix.commit("feat: api (api#1)");
-    expect((await x("dev1", "handoff", { n: "api#1", comment: "done" })).body).toEqual({ ok: true, state: "ready for testing", commits: [a] });
+    expect((await x("dev1", "handoff", { n: "api#1", comment: "done" })).body).toEqual({ ok: true, state: "ready for testing", commits: [a], wake: [{ role: "tester", n: "api#1", key: "flowee:mixed:api#1:2" }] });
     expect(glmix.last(1)).toBe(`Developer: done\n\nCommits: ${a}`);
 
     await x("tester", "next", {});
@@ -36,7 +36,7 @@ describe("a workspace with a GitHub and a GitLab repository", () => {
     expect((await x("tester", "next", {})).body.ticket.n).toBe("api#1");
     const lacking = (await x("tester", "pass", { n: "api#1", comment: "ok", build: ws, gates: { sha: ws, ok: true } })).body;
     expect(lacking.error).toBe("not_in_build");
-    expect((await x("tester", "pass", { n: "api#1", comment: "All good", build: a, gates: { sha: a, ok: true } })).body).toEqual({ ok: true, state: "closed" });
+    expect((await x("tester", "pass", { n: "api#1", comment: "All good", build: a, gates: { sha: a, ok: true } })).body).toEqual({ ok: true, state: "closed", wake: [] });
     expect(glmix.issues.get(1)).toMatchObject({ state: "closed", labels: [] });
     expect(glmix.last(1)).toBe(`Tester: All good\n\nTested build: ${a}, gates green at ${a}`);
     expect(mixweb.issues.get(1)?.state).toBe("closed");

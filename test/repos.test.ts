@@ -74,7 +74,7 @@ describe("several repositories", () => {
     const a = lib.commit("feat: one (#1)");
     const b = lib.commit("fix: two (lib#1)");
     const r = await m("dev1", "handoff", { n: "lib#1", comment: "done" });
-    expect(r.body).toEqual({ ok: true, state: "ready for testing", commits: [a, b] });
+    expect(r.body).toEqual({ ok: true, state: "ready for testing", commits: [a, b], wake: [{ role: "tester", n: "lib#1", key: "flowee:multi:lib#1:1" }] });
     expect(lib.last(1)).toBe(`Developer: done\n\nCommits: ${a} ${b}`);
     expect(app.label(1)).toEqual(["in development"]);
   });
@@ -102,7 +102,7 @@ describe("several repositories", () => {
   it("the chat shows alias#n on cards and opens a typed alias#n", async () => {
     lib.add({ number: 2, state_label: "board review" });
     const r = await m("board", "escalate", { n: "lib#2", comment: CARD_Q.replace("For Ann", "For the owner") });
-    expect(r.body).toEqual({ ok: true, state: "human review", telegram: "sent" });
+    expect(r.body).toEqual({ ok: true, state: "human review", telegram: "sent", wake: [] });
     expect(tg.of("sendRichMessage").at(-1)?.rich_message.html).toContain(">lib#2</a>");
     tg.calls = [];
     const u = (text: string, id: number) => ({ update_id: id, message: { message_id: id, from: { id: 777 }, chat: { id: 777, type: "private" }, date: 1, text } });

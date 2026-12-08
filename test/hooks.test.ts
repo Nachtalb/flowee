@@ -34,7 +34,7 @@ beforeEach(async () => {
   T = Date.UTC(2026, 10, 23, 7, 0, 30);
   for (const ws of ["hooks", "hooks2"])
     await inObject((o) => {
-      for (const t of ["claims", "inbox", "messages", "meta", "mirror", "deliveries", "hook_events", "entered", "answers", "postponed"]) o.host.store.exec(`DELETE FROM ${t}`);
+      for (const t of ["claims", "inbox", "messages", "meta", "mirror", "deliveries", "hook_events", "entered", "answers", "postponed", "wakes"]) o.host.store.exec(`DELETE FROM ${t}`);
       o.host.reset();
     }, ws);
 });
@@ -451,5 +451,26 @@ describe("board", () => {
     });
     expect(cols).toEqual(["Done", "Done", null, null]);
     expect((await call(null, "board", undefined, undefined, "h")).status).toBe(401);
+  });
+
+  it("GET /v1/ready on a current mirror: no tracker call, no seen, no claim; a label set by hand gets a key that stays", async () => {
+    fx.hk.add({ state_label: "ready" });
+    fx.hk.add({ state_label: "ready for testing" });
+    await cron();
+    const seen = () => run((f) => f.rows("SELECT k FROM meta WHERE k LIKE 'seen:%'"));
+    const before = [calls(), await seen()];
+    const r = await call("dev1", "ready", undefined, undefined, "h");
+    expect([calls(), await seen()]).toEqual(before);
+    expect(r.body).toMatchObject({ ok: true, source: "mirror", held: [] });
+    expect(r.body.ready.map((x: { n: number; role: string }) => [x.role, x.n])).toEqual([["developer", 1], ["tester", 2]]);
+    expect(await run((f) => f.rows("SELECT n FROM claims"))).toEqual([]);
+    change(1, ["ready for testing"], T + MIN);
+    await deliver("hooks", "hooks", "issues", GH.issues("acme/hooks", 1), await secret());
+    await alarm();
+    const tester = async () => (await call("dev1", "ready", undefined, undefined, "h")).body.ready.find((x: { n: number; role: string }) => x.n === 1 && x.role === "tester")?.key;
+    const k = await tester();
+    expect(k).toBeDefined();
+    expect(k).not.toBe(r.body.ready[0].key);
+    expect(await tester()).toBe(k);
   });
 });

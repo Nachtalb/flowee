@@ -38,9 +38,11 @@ CREATE INDEX answers_n ON answers (n);
 CREATE INDEX answers_ts ON answers (ts);
 CREATE INDEX inbox_status ON inbox (status, ts);
 CREATE INDEX mirror_open ON mirror (n) WHERE json_extract(issue, '$.open');`,
+  // the wake sequence per ticket: `seq` goes up each time it becomes ready again (GET /v1/ready, `wake`)
+  "CREATE TABLE wakes (n INTEGER PRIMARY KEY, state TEXT NOT NULL, seq INTEGER NOT NULL);",
 ];
 
-export const TABLES = ["claims", "origins", "handed", "answers", "entered", "inbox", "messages", "idem", "updates", "meta", "postponed", "albums", "mirror", "deliveries", "hook_events", "tui_messages", "tui_log", "tui_frames", "tui_files", "tui_state", "agents"];
+export const TABLES = ["claims", "origins", "handed", "answers", "entered", "inbox", "messages", "idem", "updates", "meta", "postponed", "albums", "mirror", "deliveries", "hook_events", "tui_messages", "tui_log", "tui_frames", "tui_files", "tui_state", "agents", "wakes"];
 
 export function migrate(db: Store) {
   db.exec("CREATE TABLE IF NOT EXISTS _migrations (v INTEGER NOT NULL)");

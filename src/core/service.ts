@@ -116,6 +116,21 @@ export class Flowee {
 
   entered(n: number, state: string, at = this.clock.now()) {
     this.db.exec("INSERT OR REPLACE INTO entered VALUES (?, ?, ?)", n, state, at);
+    this.woke(n, state);
+  }
+
+  /** The ticket may have become ready again: its wake key changes. Without `state` the stored one stays. */
+  woke(n: number, state?: string) {
+    if (state === undefined) this.db.exec("UPDATE wakes SET seq = seq + 1 WHERE n = ?", n);
+    else this.db.exec("INSERT INTO wakes VALUES (?, ?, 1) ON CONFLICT (n) DO UPDATE SET state = excluded.state, seq = seq + 1", n, state);
+  }
+
+  /** `flowee:<workspace>:<ref>:<seq>`; a state other than the stored one (a hand-set label) is a new becoming-ready. */
+  wakeKey(n: number, state: string) {
+    const w = this.rows<{ state: string; seq: number }>("SELECT state, seq FROM wakes WHERE n = ?", n)[0];
+    if (w?.state !== state) this.woke(n, state);
+    const seq = w?.state === state ? w.seq : w ? w.seq + 1 : 1;
+    return `flowee:${this.s.id}:${this.ref(n)}:${seq}`;
   }
 
   /** An owner answer was recorded after the ticket last entered `state`. */
@@ -148,8 +163,7 @@ export class Flowee {
   // ---- queues ----
 
   /** What `next` would hand out to the caller, in order. */
-  async queueOf(c: Caller, issues: Issue[]): Promise<Issue[]> {
-    const open = new Set(issues.map((i) => i.n));
+  async queueOf(c: Caller, issues: Issue[], open = new Set(issues.map((i) => i.n))): Promise<Issue[]> {
     const claims = new Map(this.rows<{ n: number; instance: string }>("SELECT n, instance FROM claims").map((r) => [r.n, r.instance]));
     const free = (i: Issue) => (claims.get(i.n) ?? c.instance) === c.instance;
     const states = this.flow.states
@@ -169,6 +183,48 @@ export class Flowee {
       }
     }
     return untrustedQueue(this, c, issues, out);
+  }
+
+  /** Every claiming role's queue for a caller that holds nothing: what `next` would hand out, nobody's claim. */
+  async readyOf(issues: Issue[], open?: Set<number>) {
+    const out: { i: Issue; role: string; state: string }[] = [];
+    for (const role of Object.keys(this.flow.options.roles).filter((r) => r !== this.flow.options.ownerRole))
+      for (const i of await this.queueOf({ instance: "", role }, issues, open)) out.push({ i, role, state: this.stateOf(i) });
+    return out;
+  }
+
+  /** `GET /v1/ready`: the ready work of every role, the claims and the agents; no claim, no `seen`. */
+  async ready() {
+    const { issues, source } = await this.events.forQueue();
+    const since = (i: Issue, state: string) => {
+      const e = this.rows<{ state: string; ts: number }>("SELECT state, ts FROM entered WHERE n = ?", i.n)[0];
+      return e?.state === state ? iso(e.ts) : i.updatedAt;
+    };
+    const lease = this.flow.options.leaseHours * 3600e3;
+    return {
+      ready: (await this.readyOf(issues)).map(({ i, role, state }) => ({ n: this.ref(i.n), role, state, key: this.wakeKey(i.n, state), since: since(i, state) })),
+      held: this.rows<{ n: number; instance: string; role: string; touched: number }>("SELECT n, instance, role, touched FROM claims ORDER BY n").map((c) => ({
+        n: this.ref(c.n),
+        role: c.role,
+        agent: c.instance,
+        touched: iso(c.touched),
+        expires: iso(c.touched + lease),
+      })),
+      agents: this.agents.list().map((a) => ({ name: a.name, role: a.role, paused: a.paused, holds: this.agents.holds(a.name).map(this.ref) })),
+      source,
+    };
+  }
+
+  /** The roles that can take the ticket with `next` now, after a command moved it or dropped its claim. */
+  async wakeOf(t: Ticket) {
+    if (t.state === this.flow.closed) return [];
+    const labels = new Set(this.flow.states.map((s) => this.flow.meta(s).label).filter(Boolean));
+    const own = this.flow.meta(t.state).label;
+    // the issue as the label write left it: the read before the command still has the old labels
+    const i = { ...t.issue, open: true, labels: [...t.issue.labels.filter((l) => !labels.has(l)), ...(own ? [own] : [])] };
+    const open = new Set((await this.events.openIssues()).map((x) => x.n));
+    open.add(t.n);
+    return (await this.readyOf([i], open)).map((r) => ({ role: r.role, n: this.ref(t.n), key: this.wakeKey(t.n, r.state) }));
   }
 
   view(t: Ticket, resumed: boolean) {
@@ -259,9 +315,11 @@ export class Flowee {
     const t = await this.ticket(n);
     const x = this.ctx(c, t, cmd, input);
     Object.assign(x.data, data);
+    const held = !!this.claim(n);
     await fire(x);
     const withState = this.flow.options.commands[cmd]?.state !== false;
-    return { ...(withState ? { state: t.state } : {}), ...x.out };
+    const moved = x.from !== t.state || (held && !this.claim(n));
+    return { ...(withState ? { state: t.state } : {}), ...x.out, ...(moved ? { wake: await this.wakeOf(t) } : {}) };
   }
 
   async queue(c: Caller) {
@@ -330,7 +388,7 @@ export class Flowee {
   /** Files a ticket in the repository `repo` names (the first one by default). */
   async file(title: string, body: string, repo?: unknown) {
     const i = await this.fileIssue(title, body, repo);
-    return { n: this.ref(i.n), url: i.url };
+    return { n: this.ref(i.n), url: i.url, wake: await this.wakeOf({ n: i.n, issue: i, state: this.flow.initial }) };
   }
 
   async fileIssue(title: string, body: string, repo?: unknown): Promise<Issue> {
@@ -368,7 +426,8 @@ export class Flowee {
           x.data.claim = cl.instance;
           if (this.flow.meta(t.state).holder === cl.role && (await pick(this.flow, x))) await fire(x);
         }
-        this.db.exec("DELETE FROM claims WHERE n = ? AND instance = ?", cl.n, cl.instance);
+        // a claim the expire transition did not already drop (a board claim): the ticket is ready again
+        if (this.db.exec("DELETE FROM claims WHERE n = ? AND instance = ?", cl.n, cl.instance).rowsWritten) this.woke(cl.n);
       } catch (e) {
         console.error("reaper", cl.n, e);
       }

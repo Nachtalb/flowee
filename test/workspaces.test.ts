@@ -52,7 +52,7 @@ describe("two workspaces", () => {
   it("the inbox and the chat are per workspace", async () => {
     gh2.add({ number: 3, state_label: "board review" });
     const r = await other("board", "escalate", { n: 3, comment: CARD_Q.replace("For Ann", "For the owner") });
-    expect(r.body).toEqual({ ok: true, state: "human review", telegram: "sent" });
+    expect(r.body).toEqual({ ok: true, state: "human review", telegram: "sent", wake: [] });
     expect(tg.of("sendRichMessage").map((m) => m.chat_id)).toEqual(["555"]);
     expect(gh2.last(3)).toBe("Board: ### For the owner\nKind: question\nQuestion: Blue or green? I recommend blue.");
     expect((await call("board", "queue")).body.inbox).toEqual([]);

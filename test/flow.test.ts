@@ -84,7 +84,7 @@ describe("auth", () => {
 describe("file", () => {
   it("files into needs triage with the project status", async () => {
     const r = await call("tester", "file", { title: "Crash on start", body: "It crashes." });
-    expect(r.body).toEqual({ ok: true, n: 1, url: "https://github.com/acme/shop/issues/1" });
+    expect(r.body).toEqual({ ok: true, n: 1, url: "https://github.com/acme/shop/issues/1", wake: [{ role: "board", n: 1, key: "flowee:shop:1:1" }] });
     expect(gh.label(1)).toEqual(["needs triage"]);
     expect(gh.status.get("I_1")).toBe("Todo");
   });
@@ -195,7 +195,7 @@ describe("release", () => {
   it("board: unchanged, claim dropped, comment optional", async () => {
     gh.add({ number: 1, state_label: "needs triage" });
     await claim(1, "board", "board");
-    expect((await call("board", "release", { n: 1 })).body).toEqual({ ok: true, state: "needs triage" });
+    expect((await call("board", "release", { n: 1 })).body).toEqual({ ok: true, state: "needs triage", wake: [{ role: "board", n: 1, key: "flowee:shop:1:1" }] });
     expect(await claimOf(1)).toBeUndefined();
     expect(gh.issues.get(1)!.comments).toEqual([]);
   });
@@ -231,7 +231,7 @@ describe("handoff", () => {
     });
     const a = gh.commit("feat: thing (#1)");
     const r = await call("dev1", "handoff", { n: 1, comment: "Developer: done" });
-    expect(r.body).toEqual({ ok: true, state: "ready for testing", commits: [a] });
+    expect(r.body).toEqual({ ok: true, state: "ready for testing", commits: [a], wake: [{ role: "tester", n: 1, key: "flowee:shop:1:1" }] });
     expect(gh.last(1)).toBe(`Developer: done\n\nCommits: ${a}`);
     expect(await claimOf(1)).toBeUndefined();
     // a second round needs a commit no earlier handoff listed
@@ -257,7 +257,7 @@ describe("pass / fail", () => {
     const { c, done } = testing();
     await done;
     const r = await call("tester", "pass", { n: 1, comment: "All good", build: c, gates: { sha: c, ok: true } });
-    expect(r.body).toEqual({ ok: true, state: "closed" });
+    expect(r.body).toEqual({ ok: true, state: "closed", wake: [] });
     expect(gh.issues.get(1)).toMatchObject({ state: "closed", state_reason: "completed", labels: [] });
     expect(gh.last(1)).toBe(`Tester: All good\n\nTested build: ${c}, gates green at ${c}`);
     expect(gh.status.get("I_1")).toBe("Done");
@@ -422,7 +422,7 @@ describe("board commands", () => {
     });
     expect((await call("board", "escalate", { n: 1, comment: "### For Ann\nKind: maybe\nQuestion: x" })).body.error).toBe("bad_card");
     const r = await call("board", "escalate", { n: 1, comment: CARD_Q });
-    expect(r.body).toEqual({ ok: true, state: "human review", telegram: "sent" });
+    expect(r.body).toEqual({ ok: true, state: "human review", telegram: "sent", wake: [] });
     expect(gh.issues.get(1)!.assignees).toEqual([{ login: "ann-dev" }]);
     expect(gh.status.get("I_1")).toBe("Owner");
     const [m] = tg.of("sendRichMessage");
@@ -475,7 +475,7 @@ describe("board commands", () => {
 describe("answer", () => {
   it("from human review to needs triage, signed Ann:", async () => {
     gh.add({ number: 1, state_label: "human review", assignees: [{ login: "ann-dev" }] });
-    expect((await call("owner", "answer", { n: 1, text: "Board: blue" })).body).toEqual({ ok: true, state: "needs triage" });
+    expect((await call("owner", "answer", { n: 1, text: "Board: blue" })).body).toEqual({ ok: true, state: "needs triage", wake: [{ role: "board", n: 1, key: "flowee:shop:1:1" }] });
     expect(gh.last(1)).toBe("Ann: blue");
     expect(gh.issues.get(1)!.assignees).toEqual([]);
     expect((await call("board", "show")).status).toBe(400);

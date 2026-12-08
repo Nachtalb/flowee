@@ -60,6 +60,8 @@ export const ACTIONS: Record<string, Action> = {
   },
 
   releaseClaim(c) {
+    // a state change counts as a new becoming-ready when the ticket enters its state
+    if (c.to === c.from && c.f.claim(c.t.n)) c.f.woke(c.t.n);
     c.f.db.exec("DELETE FROM claims WHERE n = ?", c.t.n);
   },
 

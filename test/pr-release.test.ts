@@ -151,7 +151,7 @@ describe("a pr-release ticket from filing to the owner's release", () => {
     const n = (await p("board", "file", { title: "QOI images", body: "## Acceptance\n- .qoi opens" })).body.n;
     expect(n).toBe(1);
     expect((await p("board", "next", {})).body.ticket).toMatchObject({ n: 1, state: "needs triage" });
-    expect((await p("board", "triage", { n, comment: "Needs a real .qoi.", samples: true })).body.state).toBe("needs samples");
+    expect((await p("board", "triage", { n, comment: "Needs a real .qoi.", samples: true })).body).toMatchObject({ state: "needs samples", wake: [{ role: "sampler", n }] });
 
     expect((await p("sampler", "next", {})).body.ticket).toMatchObject({ n, state: "in procurement" });
     expect((await p("sampler", "found", { n, paths: ["Samples/Images/a.qoi"] })).body).toMatchObject({ error: "no_samples", message: "Not on main yet: Samples/Images/a.qoi." });

@@ -361,7 +361,7 @@ describe("the setup wizard: one living message", () => {
     expect(JSON.stringify(sealed)).not.toContain(TOKEN.slice(11));
     // the envoy works in the bound private chat: the card comes, a reply answers it
     app.add({ number: 1, state_label: "board review" });
-    expect((await api(s.board, "/v1/escalate", { n: 1, comment: CARD })).body).toEqual({ ok: true, state: "human review", telegram: "sent" });
+    expect((await api(s.board, "/v1/escalate", { n: 1, comment: CARD })).body).toEqual({ ok: true, state: "human review", telegram: "sent", wake: [] });
     const card = tg.sent("sendRichMessage").at(-1);
     expect(card?.chat_id).toBe("100");
     // the workspace has its own thread of the private chat, named after it

@@ -127,6 +127,7 @@ async function matrix(ws: string) {
     { kind: "manage", method: "PATCH", path: "agents/developer-a", body: { name: "renamed" } },
     { kind: "manage", method: "PATCH", path: "agents/tester-a", body: { paused: true } },
     { kind: "manage", method: "DELETE", path: "agents/tester-a" },
+    { kind: "read", method: "GET", path: "ready" },
     ...commands.map((cmd): Path => (READ.has(cmd) ? { kind: "command", method: "GET", path: cmd === "show" ? "show?n=1" : cmd, cmd } : { kind: "command", method: "POST", path: cmd, cmd, body: BODY })),
   ];
 
@@ -180,7 +181,7 @@ describe("the cases", () => {
     fx.keyed2.add({ number: 1, state_label: "ready" });
     const before = await snapshot("keyed2");
     const calls = fx.keyed2.auth.length;
-    for (const [m, p, b] of [["GET", "agents"], ["GET", "roles"], ["GET", "sync"], ["GET", "board"], ["GET", "show?n=1"], ["POST", "next", {}], ["POST", "agents", { role: "tester" }], ["DELETE", "agents/dev1"]] as const)
+    for (const [m, p, b] of [["GET", "agents"], ["GET", "roles"], ["GET", "sync"], ["GET", "board"], ["GET", "ready"], ["GET", "show?n=1"], ["POST", "next", {}], ["POST", "agents", { role: "tester" }], ["DELETE", "agents/dev1"]] as const)
       expect((await req("key-keyed", "dev1", m, p, "keyed2", b)).status, p).toBe(401);
     expect(fx.keyed2.auth.length).toBe(calls);
     expect(await snapshot("keyed2")).toBe(before);
@@ -289,7 +290,7 @@ describe("the cases", () => {
     const before = await snapshot("keyed");
     for (const who of ["dev1", "tester", "board", "sampler"]) expect((await as(who, "POST", "answer", { n: 1, text: "blue" })).body.error, who).toBe("wrong_role");
     expect(await snapshot("keyed")).toBe(before);
-    expect((await as("owner", "POST", "answer", { n: 1, text: "blue" })).body).toEqual({ ok: true, state: "needs triage" });
+    expect((await as("owner", "POST", "answer", { n: 1, text: "blue" })).body).toEqual({ ok: true, state: "needs triage", wake: [{ role: "board", n: 1, key: "flowee:keyed:1:1" }] });
     expect(fx.keyed.last(1)).toBe("Owner: blue");
   });
 });
