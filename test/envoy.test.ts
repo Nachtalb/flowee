@@ -718,6 +718,7 @@ describe("closed tickets (57)", () => {
     gh.add({ number: 2, state_label: "board review" });
     await call("board", "approve", { n: 2 });
     expect(rich().map(html)).toEqual([LINE(2), nav(undefined, 0, {})]);
+    expect(rich().map((m) => m.disable_notification)).toEqual([true, true]);
     expect(tg.of("deleteMessage").map((d) => d.message_id)).toEqual([bar]);
   });
 

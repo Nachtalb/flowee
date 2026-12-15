@@ -378,13 +378,13 @@ export class Envoy implements Inbox {
   }
 
   /** Replaces the bar with a new one at the bottom, as a reply to the current card; while drafting, tied to none. */
-  private async postNav(view: View) {
+  private async postNav(view: View, quiet = false) {
     await this.deleteTracked(KV.nav);
     this.del(KV.results);
     const c = this.get(KV.newDraft) === undefined ? this.current() : undefined;
     const cur = c !== undefined && this.item(c) ? c : undefined;
     const cardId = cur !== undefined ? num(this.get(KV.card)) : undefined;
-    const id = await this.chat.view(this.at, view, cardId ? { replyTo: cardId } : {});
+    const id = await this.chat.view(this.at, view, { ...(cardId ? { replyTo: cardId } : {}), ...(quiet ? { quiet } : {}) });
     if (cur !== undefined) this.map(id, cur);
     this.set(KV.nav, id);
   }
@@ -1010,11 +1010,11 @@ export class Envoy implements Inbox {
     await this.send(esc(text), true);
   }
 
-  /** One quiet line per ticket closed since the last call, the bar after them; a line the chat refuses is left out. */
+  /** One quiet line per ticket closed since the last call, the bar after them, quiet too; a line the chat refuses is left out. */
   async closes() {
     const done = this.f.events.closes();
     for (const c of done) await this.send(closedLine(this.f.label(c.n), c.url, c.title, c.dropped), true).catch((e) => console.warn("closed line", c.n, e));
-    if (done.length && this.get(KV.nav) !== undefined) await this.navView().then((v) => this.postNav(v)).catch((e) => console.warn("bar", e));
+    if (done.length && this.get(KV.nav) !== undefined) await this.navView().then((v) => this.postNav(v, true)).catch((e) => console.warn("bar", e));
   }
 
   /** The poller's minute: inbox sync, new item notes, closed tickets, the menu counts, the digest. */
