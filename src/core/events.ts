@@ -6,6 +6,7 @@
 import type { Delivery, TrackerEvent } from "../ports/hooks";
 import type { Issue, IssuePatch } from "../ports/tracker";
 import { fileAlertTicketOf, fileDependencyTicket, moveTestedTag } from "./code";
+import { record } from "./commits";
 import { Fail } from "./errors";
 import { tickTicket } from "./housekeeping";
 import { type Repo, SLOT } from "./repos";
@@ -274,8 +275,11 @@ export class Webhooks {
     let released = false;
     for (const e of evs) {
       if (e.kind === "ticket" || e.kind === "comment") tickets.add(e.n);
-      else if (e.kind === "push") tested ||= e.branch === r.branch;
-      else if (e.kind === "checks") tested ||= !!f.s.features.releases?.checks.length;
+      else if (e.kind === "push") {
+        if (e.branch !== r.branch) continue;
+        tested = true;
+        if (e.sha) await record(f, r, e.sha, { before: e.before, commits: e.commits }).catch((x) => console.error("commits", r.repo, x));
+      } else if (e.kind === "checks") tested ||= !!f.s.features.releases?.checks.length;
       else if (e.kind === "release" || e.kind === "tag") released = tested = true;
       else if (e.kind === "pull" && e.action === "opened" && f.s.features.dependencyTickets?.authors.includes(e.author) && r.tracker.pulls)
         await fileDependencyTicket(f, r, await r.tracker.pulls.get(e.number));

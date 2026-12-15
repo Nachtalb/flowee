@@ -34,7 +34,7 @@ beforeEach(async () => {
   T = Date.UTC(2026, 10, 23, 7, 0, 30);
   for (const ws of ["hooks", "hooks2"])
     await inObject((o) => {
-      for (const t of ["claims", "inbox", "messages", "meta", "mirror", "deliveries", "hook_events", "entered", "answers", "postponed", "wakes"]) o.host.store.exec(`DELETE FROM ${t}`);
+      for (const t of ["claims", "inbox", "messages", "meta", "mirror", "deliveries", "hook_events", "entered", "answers", "postponed", "wakes", "commits"]) o.host.store.exec(`DELETE FROM ${t}`);
       o.host.reset();
     }, ws);
 });
@@ -63,10 +63,16 @@ describe("GitHub deliveries", () => {
     expect(p("issues", GH.issues(R, 1347))).toEqual([{ kind: "ticket", repo: R, n: 1347 }]);
     expect(p("issue_comment", GH.comment(R, 3))).toEqual([{ kind: "comment", repo: R, n: 3 }]);
     expect(p("issue_comment", GH.prComment(R, 3))).toEqual([]);
-    expect(p("push", GH.push(R, "refs/heads/main", sha))).toEqual([{ kind: "push", repo: R, branch: "main", sha }]);
+    expect(p("push", GH.push(R, "refs/heads/main", sha))).toEqual([{ kind: "push", repo: R, branch: "main", sha, before: null, commits: [] }]);
+    const before = "b".repeat(40);
+    const pushed = [{ id: "c".repeat(40), message: "feat: a (#1)\n\nbody" }, { id: sha, message: "fix: b (#2)" }];
+    expect(p("push", GH.push(R, "refs/heads/main", sha, before, pushed))[0]).toMatchObject({ before, commits: [{ sha: "c".repeat(40), subject: "feat: a (#1)" }, { sha, subject: "fix: b (#2)" }] });
+    // GitHub's payload stops at 2048 commits: the chain is cut off
+    const cut = Array.from({ length: 2048 }, (_, i) => ({ id: i.toString(16).padStart(40, "0"), message: "x" }));
+    expect(p("push", GH.push(R, "refs/heads/main", sha, before, cut))[0]).toMatchObject({ before: null });
     expect(p("push", GH.push(R, "refs/tags/v1.2", "0".repeat(40)))).toEqual([{ kind: "tag", repo: R, tag: "v1.2", sha: null }]);
     expect(p("create", GH.create(R, "tested"))).toEqual([{ kind: "tag", repo: R, tag: "tested", sha: null }]);
-    expect(p("delete", GH.create(R, "flowee/3", "branch"))).toEqual([{ kind: "push", repo: R, branch: "flowee/3", sha: null }]);
+    expect(p("delete", GH.create(R, "flowee/3", "branch"))).toEqual([{ kind: "push", repo: R, branch: "flowee/3", sha: null, before: null, commits: [] }]);
     expect(p("pull_request", GH.pull(R, 9, "opened"))).toEqual([{ kind: "pull", repo: R, number: 9, action: "opened", branch: "flowee/9", author: "octocat" }]);
     expect(p("pull_request", GH.pull(R, 9, "synchronize"))[0]).toMatchObject({ action: "updated" });
     expect(p("pull_request", GH.pull(R, 9, "closed", true))[0]).toMatchObject({ action: "merged" });
@@ -114,7 +120,7 @@ describe("registration", () => {
     const before = calls();
     await cron();
     await cron();
-    expect(calls() - before).toBe(2); // one listing per cron, as before webhooks
+    expect(calls() - before).toBe(4); // per cron one listing, as before webhooks, and one catch-up of the commit list
     const m = await run((f) => f.events.manual("hooks"));
     expect(m).toMatchObject({ url: "https://flow.test/hooks/hooks/hooks", where: expect.stringContaining("Settings → Webhooks"), permission: expect.stringContaining("Webhooks") });
     expect(m.secret).toMatch(/^[0-9a-f]{64}$/);
@@ -200,7 +206,7 @@ describe("event-driven work", () => {
     await alarm();
     expect(calls() - before).toBe(3);
     // events Flowee has no work for cost nothing
-    await deliver("hooks", "hooks", "push", GH.push("acme/hooks", "refs/heads/main", "b".repeat(40)), s);
+    await deliver("hooks", "hooks", "push", GH.push("acme/hooks", "refs/heads/main", "b".repeat(40), "a".repeat(40), [{ id: "b".repeat(40), message: "chore: tidy" }]), s);
     await deliver("hooks", "hooks", "check_suite", GH.checkSuite("acme/hooks", "b".repeat(40)), s);
     await deliver("hooks", "hooks", "pull_request", GH.pull("acme/hooks", 7, "opened"), s);
     await alarm();
@@ -241,14 +247,15 @@ describe("event-driven work", () => {
     }
     // the reconcile (a listing and the hook's status) at minutes 30 and 60, nothing in between
     expect(perMinute.map((x, i) => (x ? i + 1 : 0)).filter(Boolean)).toEqual([30, 60]);
-    expect(perMinute.reduce((a, b) => a + b)).toBe(4);
-    expect(calls() - start).toBe(4 + 5);
+    // each reconcile: the listing, the hook's status and one catch-up of the commit list
+    expect(perMinute.reduce((a, b) => a + b)).toBe(6);
+    expect(calls() - start).toBe(6 + 5);
   });
 
   it("before webhooks (sync.webhooks off): the same hour lists the tracker on every cron", async () => {
     const before = fx.gh2.auth.length;
     for (let m = 1; m <= 60; m++) await inFlow((f) => f.cron(), "other");
-    expect(fx.gh2.auth.length - before).toBe(60);
+    expect(fx.gh2.auth.length - before).toBe(120); // a listing and a catch-up of the commit list
   });
 });
 
@@ -338,7 +345,7 @@ describe("the mirror", () => {
     // polled now: every cron lists, queue reads the tracker
     let before = calls();
     await cron();
-    expect(calls() - before).toBe(1);
+    expect(calls() - before).toBe(2);
     expect((await call("board", "queue", undefined, undefined, "h")).body.source).toBe("tracker");
     await cron();
     expect(notes()).toHaveLength(1);

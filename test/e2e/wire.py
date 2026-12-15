@@ -86,7 +86,8 @@ class GitHub:
     def code(self, r, method, rest, q, body):
         """Branches (read from the scratch bare repository), pull requests, checks, releases, tags."""
         git = lambda *a: subprocess.run(["git", "-C", str(r["bare"]), *a], capture_output=True, text=True)
-        head = lambda b: (git("rev-parse", "-q", "--verify", f"refs/heads/{b}").stdout.strip() or None) if r["bare"] else None
+        # main is the in-memory list the compare answers from; other branches live in the bare repository
+        head = lambda b: r["main"][-1][0] if b == "main" and r["main"] else (git("rev-parse", "-q", "--verify", f"refs/heads/{b}").stdout.strip() or None) if r["bare"] else None
         pull = lambda p: {**{k: v for k, v in p.items() if k != "merged_sha"}, "head": {**p["head"], "sha": head(p["head"]["ref"]) or p["head"]["sha"]}}
         if mm := re.match(r"^/git/ref/heads/(.+)$", rest):
             sha = head(mm.group(1))
@@ -181,14 +182,18 @@ class GitHub:
             return 200, i["comments"] if page == 1 else []
         if rest == "/commits":
             return 200, [{"sha": s, "commit": {"message": msg}} for s, msg in reversed(r["main"])] if page == 1 else []
+        if rest == "/commits/main":
+            return (200, {"sha": r["main"][-1][0], "commit": {"message": r["main"][-1][1]}}) if r["main"] else (409, {"message": "Git Repository is empty."})
         if mm := re.match(r"^/compare/(\w+)\.\.\.(\w+)$", rest):
             if mm.group(1) == mm.group(2):
-                return 200, {"status": "identical"}
+                return 200, {"status": "identical", "total_commits": 0, "commits": []}
             idx = lambda s: len(r["main"]) - 1 if s == "main" else next((k for k, (x, _) in enumerate(r["main"]) if x == s), -1)
             a, b = idx(mm.group(1)), idx(mm.group(2))
             if a < 0 or b < 0:
                 return 404, {"message": "Not Found"}
-            return 200, {"status": "identical" if a == b else "ahead" if a < b else "behind"}
+            ahead = r["main"][a + 1:b + 1]
+            return 200, {"status": "identical" if a == b else "ahead" if a < b else "behind", "total_commits": len(ahead),
+                         "commits": [{"sha": s, "commit": {"message": msg}} for s, msg in ahead[:250]]}
         return 501, {"message": f"no route {method} {path}"}
 
 
@@ -214,7 +219,7 @@ class GitLab(GitHub):
         name, rest = urllib.parse.unquote(m.group(1)), urllib.parse.unquote(m.group(2) or "")
         r = self.repo(name)
         git = lambda *a: subprocess.run(["git", "-C", str(r["bare"]), *a], capture_output=True, text=True) if r["bare"] else None
-        head = lambda b: ((git("rev-parse", "-q", "--verify", f"refs/heads/{b}").stdout.strip() or None) if r["bare"] else None)
+        head = lambda b: r["main"][-1][0] if b == "main" and r["main"] else ((git("rev-parse", "-q", "--verify", f"refs/heads/{b}").stdout.strip() or None) if r["bare"] else None)
         main_idx = lambda s: len(r["main"]) - 1 if s == "main" else next((k for k, (x, _) in enumerate(r["main"]) if x == s), -1)
         resolve = lambda s: (r["main"][-1][0] if r["main"] else None) if s == "main" else s if main_idx(s) >= 0 else head(s) or (s if r["bare"] and git("cat-file", "-e", s).returncode == 0 else None)
         user = lambda login: {"id": self.USERS.get(login, 99), "username": login}
@@ -269,7 +274,15 @@ class GitLab(GitHub):
             return 200, [{"id": k, "name": c["name"], "status": status(c), "allow_failure": False} for k, c in enumerate(r["checks"].get(mm.group(1), []))]
         if mm := re.match(r"^/repository/commits/([^/]+)$", rest):
             s = resolve(mm.group(1))
-            return (200, {"id": s}) if s else (404, {"message": "404 Commit Not Found"})
+            msg = next((x for k, x in r["main"] if k == s), f"commit {s}")
+            return (200, {"id": s, "title": msg.split("\n")[0], "message": msg}) if s else (404, {"message": "404 Commit Not Found"})
+        if rest == "/repository/compare":
+            a, b = main_idx(one("from", "")), main_idx(one("to", ""))
+            if a < 0 or b < 0:
+                return 404, {"message": "404 Not found"}
+            ahead = [{"id": s, "title": msg.split("\n")[0], "message": msg, "parent_ids": [r["main"][k - 1][0]] if k else []}
+                     for k, (s, msg) in enumerate(r["main"]) if a < k <= b]
+            return 200, {"commit": ahead[-1] if ahead else None, "commits": ahead, "compare_same_ref": one("from") == one("to")}
         if rest == "/repository/merge_base":
             a, b = (resolve(x) for x in q.get("refs[]", []))
             if not a or not b:
@@ -872,6 +885,8 @@ def main():
             subprocess.run(["git", "config", "user.signingkey", "t@example.org"], cwd=d, check=True)
             subprocess.run(["git", "push", "-q", "origin", "HEAD:main"], cwd=d, check=True)
             tracker.repo(project)["bare"] = bare
+            start = subprocess.run(["git", "rev-parse", "HEAD"], cwd=d, capture_output=True, text=True, check=True).stdout.strip()
+            tracker.repo(project)["main"].append((start, "chore: start"))
             return Client(f"flowee.py pr-release ({ws})", [sys.executable, str(ROOT / "client/flowee.py")],
                           lambda who: {"FLOWEE_URL": url, "FLOWEE_WORKSPACE": ws, "FLOWEE_AS": who, "FLOWEE_TOKEN": f"{ws}-key", "FLOWEE_CONFIG": str(scratch / "none.toml"), "GNUPGHOME": str(gnupg)},
                           "flowee-gates.json", d)

@@ -250,6 +250,28 @@ export class GitHub implements Tracker {
       throw e;
     }
   }
+
+  async compare(base: string, head: string): Promise<Commit[] | null> {
+    try {
+      const c = await this.req<{ status: string; total_commits: number; commits: unknown }>("GET", `${this.r}/compare/${base}...${head}`, `comparing ${base.slice(0, 7)} with ${head.slice(0, 7)}`);
+      const cs = c.commits as { sha: string; commit: { message: string } }[];
+      if (!["ahead", "identical"].includes(c.status) || !Array.isArray(cs) || cs.length !== c.total_commits) return null;
+      return cs.map((x) => ({ sha: x.sha, subject: x.commit.message.split("\n")[0] }));
+    } catch (e) {
+      if ((e as GhFail).gh === 404) return null;
+      throw e;
+    }
+  }
+
+  async tip(branch: string): Promise<Commit | null> {
+    try {
+      const c = await this.req<{ sha: string; commit: { message: string } }>("GET", `${this.r}/commits/${branch}`, `the head of ${branch}`);
+      return { sha: c.sha, subject: c.commit.message.split("\n")[0] };
+    } catch (e) {
+      if ([404, 409, 422].includes((e as GhFail).gh as number)) return null;
+      throw e;
+    }
+  }
 }
 
 class ProjectBoard implements Board {

@@ -78,6 +78,13 @@ export interface Tracker {
   commits(branch: string, since: string): Promise<Commit[]>;
   /** True when `head` contains `base` (base is an ancestor of, or equal to, head). */
   contains(base: string, head: string): Promise<boolean>;
+  /**
+   * The commits after `base` (a sha) up to `head` (a sha or a branch), oldest first, from ONE request; null when one
+   * request cannot give them all (too many) or `base` is no ancestor of `head`.
+   */
+  compare(base: string, head: string): Promise<Commit[] | null>;
+  /** The head commit of a branch, null when there is none: one commit, never a listing. */
+  tip(branch: string): Promise<Commit | null>;
 
   board?: Board;
   branches?: Branches;

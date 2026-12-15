@@ -30,6 +30,11 @@ export class FakeGitHub {
   /** Routes of the optional capabilities (test/fake-code.ts); answered before the routes below. */
   extra?: (method: string, path: string, body: Record<string, any>, url: URL) => Response | undefined;
   private nextComment = 1;
+  private rewritten = 0;
+  /** The commit listing answers 500: nothing may need it. */
+  refuseListing = false;
+  /** Compare requests answered. */
+  compares = 0;
 
   constructor(public repo = "acme/shop") {}
 
@@ -63,6 +68,16 @@ export class FakeGitHub {
     const sha = (this.main.length + 1).toString(16).padStart(40, "a");
     this.main.push({ sha, message });
     return sha;
+  }
+
+  /** A force push: main keeps its first `keep` commits and gets new ones with these messages. */
+  rewrite(keep: number, ...messages: string[]): string[] {
+    this.main = this.main.slice(0, keep);
+    return messages.map((message) => {
+      const sha = `f${String(++this.rewritten).padStart(39, "0")}`;
+      this.main.push({ sha, message });
+      return sha;
+    });
   }
 
   label(n: number): string[] {
@@ -151,12 +166,23 @@ export class FakeGitHub {
       }
       return ok(paged(i.comments));
     }
-    if (path === `${R}/commits`)
+    if (path === `${R}/commits`) {
+      if (this.refuseListing) return ok({ message: "fake: the listing refuses" }, 500);
       return ok(paged([...this.main].reverse().map((c) => ({ sha: c.sha, commit: { message: c.message } }))));
+    }
+    if (method === "GET" && (m = new RegExp(`^${R}/commits/(.+)$`).exec(path))) {
+      const c = ["main", "master"].includes(m[1]) ? this.main.at(-1) : this.main.find((x) => x.sha === m![1]);
+      if (!c) return this.main.length ? ok({ message: "No commit found for SHA" }, 422) : ok({ message: "Git Repository is empty." }, 409);
+      return ok({ sha: c.sha, commit: { message: c.message } });
+    }
+    if (method === "GET" && path === `${R}/git/ref/heads/main`) return this.main.length ? ok({ object: { sha: this.main.at(-1)!.sha } }) : ok({ message: "Not Found" }, 404);
     if ((m = new RegExp(`^${R}/compare/(\\w+)\\.\\.\\.(\\w+)$`).exec(path))) {
+      this.compares++;
       const [a, b] = [this.idx(m[1]), this.idx(m[2])];
       if (a < 0 || b < 0) return ok({ message: "Not Found" }, 404);
-      return ok({ status: a === b ? "identical" : a < b ? "ahead" : "behind" });
+      if (a > b) return ok({ status: "behind" });
+      const cs = this.main.slice(a + 1, b + 1);
+      return ok({ status: a === b ? "identical" : "ahead", total_commits: cs.length, commits: cs.slice(0, 250).map((c) => ({ sha: c.sha, commit: { message: c.message } })) });
     }
     return ok({ message: `fake: no route ${method} ${path}` }, 501);
   }

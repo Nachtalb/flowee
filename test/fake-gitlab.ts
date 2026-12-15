@@ -275,9 +275,22 @@ export class FakeGitLab {
     }
     if ((m = /^repository\/commits\/([^/]+)\/diff$/.exec(r))) return list(this.changes.get(m[1]) ?? []);
     if ((m = /^repository\/commits\/([^/]+)\/statuses$/.exec(r))) return list(this.statuses.get(m[1]) ?? []);
-    if ((m = /^repository\/commits\/([^/]+)$/.exec(r))) {
+    if ((m = /^repository\/commits\/(.+)$/.exec(r))) {
       const s = this.resolve(m[1]);
-      return s ? ok({ id: s }) : nf();
+      const msg = this.main.find((c) => c.sha === s)?.message ?? `commit ${s}`;
+      return s ? ok({ id: s, title: msg.split("\n")[0], message: msg }) : nf();
+    }
+    if (r === "repository/compare") {
+      const [from, to] = [this.resolve(q.get("from") ?? ""), this.resolve(q.get("to") ?? "")];
+      if (!from || !to) return nf();
+      const had = new Set(this.ancestors(from));
+      const byId = new Map(this.main.map((c) => [c.sha, c.message]));
+      const parent = (s: string) => this.ancestors(s)[1];
+      const cs = this.ancestors(to)
+        .filter((s) => !had.has(s))
+        .reverse()
+        .map((s) => ({ id: s, title: (byId.get(s) ?? `commit ${s}`).split("\n")[0], message: byId.get(s) ?? `commit ${s}`, parent_ids: parent(s) ? [parent(s)] : [] }));
+      return ok({ commit: cs.at(-1) ?? null, commits: cs, compare_same_ref: q.get("from") === q.get("to") });
     }
     if (r === "repository/merge_base") {
       const refs = q.getAll("refs[]").map((x) => this.resolve(x));
@@ -295,6 +308,7 @@ export class FakeGitLab {
 
     // branches and tags
     if ((m = /^repository\/branches\/(.+)$/.exec(r))) {
+      if (m[1] === "main" && method === "GET" && this.main.length) return ok({ name: "main", commit: { id: this.main.at(-1)!.sha } });
       if (!this.branches.has(m[1])) return nf();
       if (method === "DELETE") {
         this.branches.delete(m[1]);

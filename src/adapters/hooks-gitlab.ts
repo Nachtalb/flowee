@@ -76,7 +76,10 @@ export class GitLabHooks implements Hooks {
         return a.noteable_type === "Issue" && p.issue?.iid ? [{ kind: "comment", repo, n: Number(p.issue.iid) }] : [];
       case "Push Hook": {
         const ref = String(p.ref ?? "");
-        return ref.startsWith("refs/heads/") ? [{ kind: "push", repo, branch: ref.slice(11), sha: sha(p.after) }] : [];
+        const commits = (Array.isArray(p.commits) ? p.commits : []).map((c: { id: string; title?: string; message?: string }) => ({ sha: String(c.id), subject: String(c.title ?? c.message ?? "").split("\n")[0] }));
+        // GitLab sends at most 20 commits of a push
+        const before = commits.length === p.total_commits_count ? sha(p.before) : null;
+        return ref.startsWith("refs/heads/") ? [{ kind: "push", repo, branch: ref.slice(11), sha: sha(p.after), before, commits }] : [];
       }
       case "Tag Push Hook": {
         const ref = String(p.ref ?? "");

@@ -349,6 +349,22 @@ export class GitLab implements Tracker {
     const mb = await orNull(this.req<{ id: string }>("GET", `${this.p}/repository/merge_base?refs[]=${encodeURIComponent(b)}&refs[]=${encodeURIComponent(head)}`, what));
     return mb?.id === b;
   }
+
+  async compare(base: string, head: string): Promise<Commit[] | null> {
+    type C = { id: string; title?: string; message?: string; parent_ids?: string[] };
+    const what = `comparing ${base.slice(0, 7)} with ${head.slice(0, 7)}`;
+    const c = await orNull(this.req<{ commit: C | null; commits: C[]; compare_same_ref?: boolean }>("GET", `${this.p}/repository/compare?from=${enc(base)}&to=${enc(head)}`, what));
+    if (!c) return null;
+    const cs = c.commits.length > 1 && c.commits[0].id === c.commit?.id ? [...c.commits].reverse() : c.commits;
+    if (!cs.length) return c.compare_same_ref || (await this.contains(base, head)) ? [] : null;
+    const ancestor = cs.some((x) => x.parent_ids) ? cs.some((x) => x.parent_ids?.includes(base)) : await this.contains(base, head);
+    return ancestor ? cs.map((x) => ({ sha: x.id, subject: (x.title ?? x.message ?? "").split("\n")[0] })) : null;
+  }
+
+  async tip(branch: string): Promise<Commit | null> {
+    const c = await orNull(this.req<{ id: string; title: string }>("GET", `${this.p}/repository/commits/${enc(branch)}`, `the head of ${branch}`));
+    return c && { sha: c.id, subject: c.title.split("\n")[0] };
+  }
 }
 
 const enc = encodeURIComponent;

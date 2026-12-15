@@ -40,9 +40,12 @@ CREATE INDEX inbox_status ON inbox (status, ts);
 CREATE INDEX mirror_open ON mirror (n) WHERE json_extract(issue, '$.open');`,
   // the wake sequence per ticket: `seq` goes up each time it becomes ready again (GET /v1/ready, `wake`)
   "CREATE TABLE wakes (n INTEGER PRIMARY KEY, state TEXT NOT NULL, seq INTEGER NOT NULL);",
+  // the main branch's commits per repository slot, in order (src/core/commits.ts); `n`: the ticket the subject names
+  `CREATE TABLE commits (seq INTEGER PRIMARY KEY AUTOINCREMENT, slot INTEGER NOT NULL, sha TEXT NOT NULL, subject TEXT NOT NULL, n INTEGER, UNIQUE (slot, sha));
+CREATE INDEX commits_n ON commits (n);`,
 ];
 
-export const TABLES = ["claims", "origins", "handed", "answers", "entered", "inbox", "messages", "idem", "updates", "meta", "postponed", "albums", "mirror", "deliveries", "hook_events", "tui_messages", "tui_log", "tui_frames", "tui_files", "tui_state", "agents", "wakes"];
+export const TABLES = ["claims", "origins", "handed", "answers", "entered", "inbox", "messages", "idem", "updates", "meta", "postponed", "albums", "mirror", "deliveries", "hook_events", "tui_messages", "tui_log", "tui_frames", "tui_files", "tui_state", "agents", "wakes", "commits"];
 
 export function migrate(db: Store) {
   db.exec("CREATE TABLE IF NOT EXISTS _migrations (v INTEGER NOT NULL)");

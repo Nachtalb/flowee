@@ -1,12 +1,14 @@
 // The tracker's webhooks as an optional Tracker capability (`tracker.hooks`): verifying and reading deliveries,
 // and registering the hook through the tracker's API. Events are hints that something changed, never the record:
 // whatever acts on one re-reads the tracker first (docs/webhooks.md).
+import type { Commit } from "./tracker";
 
 /** A tracker change in the tracker-agnostic form; `repo` is the repository's path as the delivery names it. */
 export type TrackerEvent =
   | { kind: "ticket"; repo: string; n: number }
   | { kind: "comment"; repo: string; n: number }
-  | { kind: "push"; repo: string; branch: string; sha: string | null }
+  /** `commits`: oldest first, ending with `sha`; `before` null when the delivery does not carry the whole chain. */
+  | { kind: "push"; repo: string; branch: string; sha: string | null; before: string | null; commits: Commit[] }
   | { kind: "pull"; repo: string; number: number; action: "opened" | "updated" | "merged" | "closed"; branch: string; author: string }
   | { kind: "checks"; repo: string; sha: string }
   | { kind: "release"; repo: string; tag: string }

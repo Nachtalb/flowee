@@ -1734,9 +1734,9 @@ describe("export and import", () => {
     const s = await sync();
     expect(s).toMatchObject({ mode: "webhook", via: "api" });
     expect(s.reason).toBeUndefined();
-    // the hooks read, the registration, the one listing the switch needs
+    // the hooks read, the registration, the one listing the switch needs and the commit list's catch-up after it
     const switched = fx.hk.auth.length - before;
-    expect(switched).toBe(3);
+    expect(switched).toBe(4);
     const print = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("gh-late")))].map((x) => x.toString(16).padStart(2, "0")).join("");
     expect(JSON.stringify(await api("late-board", "/v1/sync"))).not.toMatch(new RegExp(`gh-late|${print}`));
     await admin("PUT", "/admin/workspaces/late/secrets", { LATE_GH: "gh-late" });

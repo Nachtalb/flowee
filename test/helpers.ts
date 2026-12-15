@@ -63,3 +63,10 @@ export async function hook(update: Record<string, unknown>, secret = "hook-test"
 export const CARD_TEST = "Looks good.\n\n### For Ann\nKind: test\nChanged: Lessons load faster\nCheck:\n- open a lesson\n- it shows at once";
 export const CARD_Q = "### For Ann\nKind: question\nQuestion: Blue or green? I recommend blue.";
 export const sha = (c: string) => c.padStart(40, "0");
+
+/** The client's report of a push: the last commits of the fake's main, as `flowee.py push` sends them. */
+export const pushed = (gh: { repo: string; main: { sha: string; message: string }[] }, who: Who | string = "dev1", prefix = "s") => {
+  const cs = gh.main.slice(-250);
+  const before = gh.main[gh.main.length - cs.length - 1]?.sha ?? sha("0");
+  return call(who, "pushed", { origin: `git@github.com:${gh.repo}.git`, before, commits: cs.map((c) => ({ sha: c.sha, subject: c.message.split("\n")[0] })) }, undefined, prefix);
+};

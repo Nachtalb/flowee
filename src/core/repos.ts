@@ -187,6 +187,14 @@ export class Repos implements Tracker {
     return this.list[0].tracker.contains(base, head);
   }
 
+  compare(base: string, head: string) {
+    return this.list[0].tracker.compare(base, head);
+  }
+
+  tip(branch: string) {
+    return this.list[0].tracker.tip(branch);
+  }
+
   /** The board of the issue's own repository (a GitHub project takes any of its GitHub repositories' issues). */
   get board(): Board | undefined {
     if (!this.list.some((r) => r.tracker.board)) return undefined;

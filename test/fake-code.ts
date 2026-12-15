@@ -109,7 +109,7 @@ export class FakeCode {
       return { ...view, head: { ...p.head, sha: this.branches.get(p.head.ref) ?? p.head.sha } };
     };
     let m: RegExpExecArray | null;
-    if ((m = /^git\/ref\/heads\/(.+)$/.exec(rest))) return this.branches.has(m[1]) ? ok({ object: { sha: this.branches.get(m[1]) } }) : nf();
+    if ((m = /^git\/ref\/heads\/(.+)$/.exec(rest)) && m[1] !== "main") return this.branches.has(m[1]) ? ok({ object: { sha: this.branches.get(m[1]) } }) : nf();
     if ((m = /^git\/refs\/heads\/(.+)$/.exec(rest)) && method === "DELETE") {
       this.branches.delete(m[1]);
       return new Response(null, { status: 204 });
@@ -127,10 +127,11 @@ export class FakeCode {
       const r = [...this.runs.values()].flat().find((x) => x.id === Number(m![1]));
       return r ? ok({ total_count: r.jobs.length, jobs: r.jobs }) : nf();
     }
-    if ((m = /^commits\/(\w+)$/.exec(rest))) return this.changes.has(m[1]) ? ok({ sha: m[1], files: this.changes.get(m[1]) }) : ok({ sha: m[1], files: [] });
+    if ((m = /^commits\/(.+)$/.exec(rest)) && this.branches.has(m[1])) return ok({ sha: this.branches.get(m[1]), commit: { message: `wip on ${m[1]}` } });
+    if ((m = /^commits\/(\w+)$/.exec(rest)) && !["main", "master"].includes(m[1])) return this.changes.has(m[1]) ? ok({ sha: m[1], files: this.changes.get(m[1]) }) : ok({ sha: m[1], files: [] });
     if ((m = /^compare\/(\w+)\.\.\.(\w+)$/.exec(rest))) {
       const [a, b] = [m[1], m[2]];
-      if (a === b) return ok({ status: "identical" });
+      if (a === b) return ok({ status: "identical", total_commits: 0, commits: [] });
       const base = this.based.get(b);
       if (base !== undefined) return this.idx(a) >= 0 && this.idx(a) <= base ? ok({ status: "ahead" }) : ok({ status: "diverged" });
       if (this.based.has(a)) return ok({ status: "diverged" });

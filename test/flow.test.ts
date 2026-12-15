@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { flowOf } from "../src/config/presets";
 import type { FakeGitHub, FakeTelegram } from "./fake";
-import { CARD_Q, CARD_TEST, call, claim, inFlow, inObject, setup, wipe, type Who } from "./helpers";
+import { CARD_Q, CARD_TEST, call, claim, inFlow, inObject, pushed, setup, wipe, type Who } from "./helpers";
 
 const { options } = flowOf({ flow: { preset: "trunk" } });
 const COMMANDS = Object.fromEntries(Object.entries(options.commands).filter(([, o]) => !(o as { read?: boolean }).read));
@@ -24,7 +24,7 @@ const answerRow = (n: number, ts = Date.now()) =>
 function testing(n = 1) {
   gh.add({ number: n, state_label: "testing" });
   const c = gh.commit(`feat: thing (#${n})`);
-  return { c, done: claim(n, "tester", "tester") };
+  return { c, done: claim(n, "tester", "tester").then(() => pushed(gh)) };
 }
 
 describe("auth", () => {
@@ -207,6 +207,7 @@ describe("release", () => {
     expect(gh.last(1)).toBe("Developer: blocked");
     gh.add({ number: 2, state_label: "in development" });
     gh.commit("feat: part (#2)");
+    await pushed(gh);
     await claim(2, "dev1", "developer");
     expect((await call("dev1", "release", { n: 2, comment: "half" })).body.state).toBe("back to development");
     expect(await claimOf(2)).toBeUndefined();
@@ -521,6 +522,7 @@ describe("refusals common to all", () => {
     gh.add({ number: 2, state_label: "in development", body: "Depends on: #1, #3" });
     gh.add({ number: 3, state: "closed" });
     const c = gh.commit("feat: x (#2)");
+    await pushed(gh);
     await claim(2, "dev2", "developer");
     expect((await call("tester", "show?n=2")).body).toMatchObject({
       n: 2,
@@ -591,6 +593,7 @@ describe("lease reaper (cron)", () => {
     gh.add({ number: 1, state_label: "in development" });
     gh.add({ number: 2, state_label: "in development" });
     gh.commit("feat: a (#2)");
+    await pushed(gh);
     gh.add({ number: 3, state_label: "testing" });
     gh.add({ number: 4, state_label: "board review" });
     gh.add({ number: 5, state_label: "in development" });

@@ -44,7 +44,22 @@ describe("GitLab deliveries", () => {
     const path = (e: string) => FX[e].project.path_with_namespace as string;
     expect(p("Issue Hook", FX["Issue Hook"])).toEqual([{ kind: "ticket", repo: path("Issue Hook"), n: 23 }]);
     expect(p("Note Hook", FX["Note Hook"])).toEqual([{ kind: "comment", repo: path("Note Hook"), n: 17 }]);
-    expect(p("Push Hook", FX["Push Hook"])).toEqual([{ kind: "push", repo: path("Push Hook"), branch: "master", sha: "da1560886d4f094c3e6c9ef40349f7d38b5d27d7" }]);
+    // the documented example carries 2 of its 4 commits: the chain is not whole, so no `before`
+    expect(p("Push Hook", FX["Push Hook"])).toEqual([
+      {
+        kind: "push",
+        repo: path("Push Hook"),
+        branch: "master",
+        sha: "da1560886d4f094c3e6c9ef40349f7d38b5d27d7",
+        before: null,
+        commits: [
+          { sha: "b6568db1bc1dcd7f8b4d5a946b0b91f9dacd7327", subject: "Update Catalan translation to e38cb41." },
+          { sha: "da1560886d4f094c3e6c9ef40349f7d38b5d27d7", subject: "fixed readme" },
+        ],
+      },
+    ]);
+    const whole = { ...FX["Push Hook"], total_commits_count: 2 };
+    expect(p("Push Hook", whole)[0]).toMatchObject({ before: "95790bf891e76fee5e1747ab589903a6a1f80f22" });
     expect(p("Tag Push Hook", FX["Tag Push Hook"])).toEqual([{ kind: "tag", repo: path("Tag Push Hook"), tag: "v1.0.0", sha: "82b3d5ae55f7080f1e6022629cdb57bfae7cccc7" }]);
     expect(p("Merge Request Hook", FX["Merge Request Hook"])).toEqual([
       { kind: "pull", repo: path("Merge Request Hook"), number: 16, action: "opened", branch: "feature/booking-validation", author: "developer" },

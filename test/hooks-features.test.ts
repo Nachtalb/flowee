@@ -44,6 +44,7 @@ describe("code features on events", () => {
   it("a release event releases the held card: the ticket reaches the owner with the version, no listing", async () => {
     any.add({ number: 3, state_label: "awaiting release" });
     const sha = any.commit("feat: thing (#3)");
+    await events("viewer", { kind: "push", repo: "acme/viewer", branch: "main", sha, before: null, commits: [{ sha, subject: "feat: thing (#3)" }] });
     any.issues.get(3)!.comments.push({ id: 1, body: `Board: ${CARD_TEST}` });
     await inFlow((f) => f.cron(), "viewer"); // lists once: the mirror knows #3
     expect(any.label(3)).toContain("awaiting release");
@@ -77,12 +78,13 @@ describe("code features on events", () => {
   it("a push to main and a ticket leaving its untested state move the tested tag", async () => {
     any.add({ number: 1, state: "closed" });
     any.add({ number: 2, state_label: "in development" });
+    code.tags.set("tested", any.commit("chore: start"));
     const a = any.commit("feat: a (#1)");
     const b = any.commit("feat: b (#2)");
     for (const s of [a, b]) code.green(s);
     await inFlow((f) => f.cron(), "viewer");
     expect(code.tags.get("tested")).toBe(a);
-    await events("viewer", { kind: "push", repo: "acme/viewer", branch: "main", sha: b });
+    await events("viewer", { kind: "push", repo: "acme/viewer", branch: "main", sha: b, before: null, commits: [] });
     expect(code.tags.get("tested")).toBe(a);
     any.issues.get(2)!.state = "closed";
     const before = listings("acme/viewer");

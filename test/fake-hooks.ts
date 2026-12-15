@@ -137,7 +137,7 @@ export const GH = {
   issues: (repo: string, n: number, action = "labeled") => ({ action, issue: ghIssue(repo, n), label: { name: "ready" }, repository: repository(repo), sender }),
   comment: (repo: string, n: number) => ({ action: "created", issue: ghIssue(repo, n), comment: { id: 1, body: "Hello", user: sender }, repository: repository(repo), sender }),
   prComment: (repo: string, n: number) => ({ action: "created", issue: { ...ghIssue(repo, n), pull_request: { url: "x" } }, comment: { id: 2, body: "on a PR" }, repository: repository(repo), sender }),
-  push: (repo: string, ref: string, after: string) => ({ ref, before: "0".repeat(40), after, created: false, deleted: false, forced: false, commits: [], head_commit: null, pusher: { name: "octocat" }, repository: repository(repo), sender }),
+  push: (repo: string, ref: string, after: string, before = "0".repeat(40), commits: { id: string; message: string }[] = []) => ({ ref, before, after, created: false, deleted: false, forced: false, commits, head_commit: commits.at(-1) ?? null, pusher: { name: "octocat" }, repository: repository(repo), sender }),
   pull: (repo: string, number: number, action: string, merged = false, author = "octocat") => ({
     action,
     number,

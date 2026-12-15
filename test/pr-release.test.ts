@@ -12,7 +12,7 @@ import { GUARDS } from "../src/core/guards";
 import { housekeeping } from "../src/core/housekeeping";
 import type { FakeGitHub, FakeTelegram } from "./fake";
 import { FakeCode } from "./fake-code";
-import { call, claim, inFlow, setup, wipe } from "./helpers";
+import { call, claim, inFlow, pushed, setup, wipe } from "./helpers";
 
 const C = FLOW.chart;
 const O = FLOW.options;
@@ -232,6 +232,7 @@ describe("a pr-release ticket from filing to the owner's release", () => {
   it("a test card whose code is already released goes straight to the owner, with the version", async () => {
     any.add({ number: 3, state_label: "board review" });
     const sha = any.commit("feat: thing (#3)");
+    await pushed(any, "dev1", "p");
     code.publish("2.0.0", sha);
     expect((await p("board", "escalate", { n: 3, comment: CARD })).body.state).toBe("human review");
     const card = await inFlow((f) => JSON.parse(f.rows<{ card: string }>("SELECT card FROM inbox WHERE n = 3")[0].card), "viewer");
@@ -241,6 +242,7 @@ describe("a pr-release ticket from filing to the owner's release", () => {
   it("the tested tag stops before the first commit of an untested ticket and skips docs commits", async () => {
     any.add({ number: 1, state: "closed" });
     any.add({ number: 2, state_label: "in development" });
+    code.tags.set("tested", any.commit("chore: start"));
     const a = any.commit("feat: a (#1)");
     const d = any.commit("docs: notes");
     const b = any.commit("feat: b (#2)");

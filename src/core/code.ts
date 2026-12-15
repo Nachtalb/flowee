@@ -4,6 +4,7 @@
 // Each reaches the tracker of the ticket's repository through its optional capabilities.
 import { capability, type Change, type Issue, type PullRequest, type Release, type SecurityAlert } from "../ports/tracker";
 import { type Card, parseCard } from "./card";
+import { after, begin, listed, rowsOf, waiting } from "./commits";
 import type { Action, Caller, Ctx, Guard } from "./engine";
 import { Fail } from "./errors";
 import { glob } from "./features";
@@ -419,40 +420,54 @@ export async function moveTestedTag(f: Flowee, repos: Repo[] = f.tracker.list): 
   );
   const skip = new RegExp(`^(${r.skip.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") || "(?!)"})(\\([^)]*\\))?!?:`);
   for (const repo of repos) {
-    const tags = capability(repo.tracker, "tags");
-    const base = await tags.get(r.testedTag);
-    const all = await repo.tracker.commits(repo.branch, new Date(f.clock.now() - 365 * 864e5).toISOString());
-    const from = base ? all.findIndex((x) => x.sha === base) + 1 : Math.max(0, all.length - 20);
-    const states = new Map<number, string>();
-    const stateOf = async (n: number) => {
-      if (!states.has(n)) {
-        let st = f.flow.closed;
-        try {
-          st = f.stateOf(await f.tracker.issue(f.tracker.id(repo, n)));
-        } catch {}
-        states.set(n, st);
+    const key = `tag:failed:${repo.repo}`;
+    try {
+      const tags = capability(repo.tracker, "tags");
+      if (!listed(f, repo)) await begin(f, repo, []);
+      const base = await tags.get(r.testedTag);
+      let rows = base ? after(f, repo, base) : null;
+      if (!rows) {
+        if (await waiting(f, repo)) continue;
+        rows = base ? rowsOf(f, repo) : rowsOf(f, repo).slice(-20);
       }
-      return states.get(n) as string;
-    };
-    const handedBy = new Map(f.rows<{ n: number; sha: string }>("SELECT n, sha FROM handed").map((x) => [x.sha, x.n % SLOT]));
-    const allowed: string[] = [];
-    for (const cm of all.slice(from)) {
-      const refs = [Number(tagRe.exec(cm.subject)?.[1]), handedBy.get(cm.sha)].filter((x): x is number => !!x);
-      let untested = false;
-      for (const n of refs) if (f.flow.meta(await stateOf(n)).untested) untested = true;
-      if (untested) break;
-      if (!skip.test(cm.subject)) allowed.push(cm.sha);
-    }
-    let target: string | undefined;
-    for (const sha of allowed.reverse()) {
-      if (!r.checks.length || (await checksOf(f, repo, sha, r.checks)).state === "green") {
-        target = sha;
-        break;
+      const states = new Map<number, string>();
+      const stateOf = async (n: number) => {
+        if (!states.has(n)) {
+          let st = f.flow.closed;
+          try {
+            st = f.stateOf(await f.tracker.issue(f.tracker.id(repo, n)));
+          } catch {}
+          states.set(n, st);
+        }
+        return states.get(n) as string;
+      };
+      const handedBy = new Map(f.rows<{ n: number; sha: string }>("SELECT n, sha FROM handed").map((x) => [x.sha, x.n % SLOT]));
+      const allowed: string[] = [];
+      for (const cm of rows) {
+        const refs = [Number(tagRe.exec(cm.subject)?.[1]), handedBy.get(cm.sha)].filter((x): x is number => !!x);
+        let untested = false;
+        for (const n of refs) if (f.flow.meta(await stateOf(n)).untested) untested = true;
+        if (untested) break;
+        if (!skip.test(cm.subject)) allowed.push(cm.sha);
       }
-    }
-    if (target && target !== base) {
-      await tags.move(r.testedTag, target);
-      moved.push(target);
+      let target: string | undefined;
+      for (const sha of allowed.reverse()) {
+        if (!r.checks.length || (await checksOf(f, repo, sha, r.checks)).state === "green") {
+          target = sha;
+          break;
+        }
+      }
+      if (target && target !== base) {
+        await tags.move(r.testedTag, target);
+        moved.push(target);
+      }
+      f.db.exec("DELETE FROM meta WHERE k = ?", key);
+    } catch (e) {
+      console.error("tested tag", repo.repo, e);
+      if (metaOf(f, key)) continue;
+      setMeta(f, key, String(f.clock.now()));
+      const name = f.tracker.multi ? `${repo.alias} (${repo.repo})` : repo.repo;
+      await f.envoy?.notice?.(`The tested tag of ${name} could not be moved: ${(e as Error).message}`).catch((x) => console.warn("tag notice", x));
     }
   }
   return moved;

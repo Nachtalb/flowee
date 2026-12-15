@@ -100,7 +100,7 @@ export async function api(f: Flowee, req: Request, cmd: string, lock: <R>(fn: ()
   const m = /^(roles|agents)(?:\/([a-z0-9-]+))?$/.exec(cmd);
   const manage = m && (m[1] === "agents" && m[2] ? "agent" : m[2] ? undefined : m[1]);
   const get = req.method === "GET" && (manage ? true : f.isRead(cmd));
-  const post = manage ? req.method !== "GET" && MANAGE[manage].includes(req.method) : req.method === "POST" && f.isCommand(cmd) && !f.isRead(cmd);
+  const post = manage ? req.method !== "GET" && MANAGE[manage].includes(req.method) : req.method === "POST" && ((f.isCommand(cmd) && !f.isRead(cmd)) || cmd === "pushed");
   if ((!get && !post) || (m && !manage)) return json({ ok: false, error: "not_found", message: `There is no ${req.method} /v1/${cmd}.` }, 404);
   let body: Body = {};
   if (post && req.method !== "DELETE") {
@@ -127,6 +127,7 @@ export async function api(f: Flowee, req: Request, cmd: string, lock: <R>(fn: ()
       }
       if (manage) out = { ok: true, ...(await agents(f, req.method, who, m?.[1] as string, m?.[2], body)) };
       else if (!caller) out = { ok: true, key: "project", secrets: f.s.agents.strict ? "per-agent" : "project" };
+      else if (cmd === "pushed") out = { ok: true, ...(await f.pushed(body)) };
       else {
         // a command the role may not use leaves no trace, `seen` included
         f.need(caller, cmd);

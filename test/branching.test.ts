@@ -15,7 +15,7 @@ import { type FeaturesDoc, prune, resolve } from "../src/core/features";
 import { GUARDS } from "../src/core/guards";
 import type { FakeGitHub, FakeTelegram } from "./fake";
 import { FakeCode } from "./fake-code";
-import { call, inFlow, setup, wipe } from "./helpers";
+import { call, inFlow, pushed, setup, wipe } from "./helpers";
 import workspaces from "./workspaces.json";
 
 const load = (f: FeaturesDoc) => {
@@ -126,6 +126,7 @@ beforeEach(async () => {
   await wipe("branchy");
 });
 const r = (who: string, cmd: string, body?: unknown) => call(who, cmd, body, undefined, "r");
+const report = () => pushed(relmain, "dev1", "r");
 const b = (who: string, cmd: string, body?: unknown) => call(who, cmd, body, undefined, "b");
 
 describe("single branch with versioning", () => {
@@ -169,6 +170,7 @@ describe("versioning: the minimum version on a test card", () => {
     relmain.commit("feat: other (#5)");
     code.publish("1.2.0", b);
     code.publish("1.3.0", relmain.main.at(-1)!.sha);
+    await report();
     expect((await r("board", "escalate", { n: 2, comment: CARD })).body.state).toBe("human review");
     expect((await card(2)).version).toBe("1.2.0");
     expect(JSON.stringify(tg.of("sendRichMessage"))).toContain("📦 In 1.2.0 or later");
@@ -178,6 +180,7 @@ describe("versioning: the minimum version on a test card", () => {
     const code = new FakeCode(relmain);
     relmain.add({ number: 3, state_label: "board review" });
     const a = relmain.commit("feat: thing (#3)");
+    await report();
     expect(await version(3)).toBeNull();
     expect((await r("board", "escalate", { n: 3, comment: CARD })).body.state).toBe("awaiting release");
     await inFlow((f) => f.cron(), "relmain");
@@ -187,6 +190,7 @@ describe("versioning: the minimum version on a test card", () => {
     code.publish("0.2.0", a);
     relmain.add({ number: 4, state_label: "board review" });
     relmain.commit("feat: later (#4)");
+    await report();
     expect(await version(4)).toBeNull(); // published builds lack its commit: no version line, even without the hold
   });
 
@@ -194,6 +198,7 @@ describe("versioning: the minimum version on a test card", () => {
     const code = new FakeCode(relmain);
     relmain.add({ number: 6, state_label: "board review" });
     const a = relmain.commit("feat: first try (#6)");
+    await report();
     code.publish("2.0.0", a);
     expect((await r("board", "escalate", { n: 6, comment: CARD })).body.state).toBe("human review");
     expect((await card(6)).version).toBe("2.0.0");
@@ -201,6 +206,7 @@ describe("versioning: the minimum version on a test card", () => {
     expect((await r("board", "rework", { n: 6, comment: "Owner: still slow." })).body.state).toBe("back to development");
     await r("dev1", "next", {});
     const b = relmain.commit("fix: really faster (#6)");
+    await report();
     expect((await r("dev1", "handoff", { n: 6, comment: "Fixed." })).body.state).toBe("ready for testing");
     await r("tester", "next", {});
     expect((await r("tester", "pass", { n: 6, comment: CARD, build: b, gates: { sha: b, ok: true }, owner_check: true })).body.state).toBe("board review");
@@ -219,6 +225,7 @@ describe("versioning: the minimum version on a test card", () => {
       const code = new FakeCode(relmain);
       relmain.add({ number: 7, state_label: "board review" });
       const a = relmain.commit("feat: nightly thing (#7)");
+      await report();
       code.publish("latest", a);
       code.releases[0].prerelease = true;
       expect((await r("board", "escalate", { n: 7, comment: CARD })).body.state).toBe("awaiting release");
@@ -242,6 +249,7 @@ describe("versioning: the minimum version on a test card", () => {
       relmain.add({ number: 8, state_label: "board review" });
       code.publish("3.0.0", relmain.commit("feat: before"));
       const a = relmain.commit("feat: thing (#8)");
+      await report();
       code.publish("3.1.0-rc1", a);
       code.releases[0].prerelease = true;
       code.publish("3.1.0", a);
@@ -263,6 +271,7 @@ describe("versioning: the minimum version on a test card", () => {
       relmain.add({ number: 9, state_label: "board review" });
       const base = relmain.commit("feat: before");
       const a = relmain.commit("feat: rolling thing (#9)");
+      await report();
       code.publish("latest", a);
       code.publish("files", base);
       for (const x of code.releases) x.prerelease = true;
@@ -289,6 +298,7 @@ describe("versioning: the minimum version on a test card", () => {
       const a = relmain.commit("feat: in the build (#10)");
       code.publish("latest", a);
       const b = relmain.commit("feat: after the build (#11)");
+      await report();
       code.publish("files", b);
       for (const x of code.releases) x.prerelease = true;
       await set(["latest"]);

@@ -4,6 +4,7 @@ import type { Ref } from "./chart";
 import type { Ctx, Guard, Params } from "./engine";
 import { check } from "./engine";
 import { CODE_GUARDS } from "./code";
+import { catchUp } from "./commits";
 import { Fail } from "./errors";
 import { fill } from "./text";
 
@@ -63,12 +64,18 @@ export const GUARDS: Record<string, Guard> = {
     kind: "check",
     async run(c) {
       const listed = new Set(c.f.db.rows<{ sha: string }>("SELECT sha FROM handed WHERE n = ?", c.t.n).map((r) => r.sha));
-      const fresh = (await c.f.commitsOf(c.t)).filter((s) => !listed.has(s));
-      if (!fresh.length) {
+      const fresh = async () => (await c.f.commitsOf(c.t)).filter((s) => !listed.has(s));
+      let shas = await fresh();
+      if (!shas.length) {
+        // a push nothing reported (an older client, a hand push): one compare catches the list up
+        await catchUp(c.f, c.f.tracker.at(c.t.n).repo).catch((e) => console.error("commits", e));
+        shas = await fresh();
+      }
+      if (!shas.length) {
         const tag = c.f.tracker.commitTags(c.t.n, c.f.flow.options.commitSuffix).map((x) => x.trim()).join(" or ");
         throw new Fail(422, "no_commits", `No new commit on ${c.f.branch(c.t.n)} ends with ${tag}; push first.`);
       }
-      c.data.commits = fresh;
+      c.data.commits = shas;
       return true;
     },
   },

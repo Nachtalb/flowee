@@ -180,6 +180,25 @@ describe("GitLab adapter", () => {
     gl.releases.find((r) => r.name === "stable")!.upcoming_release = true;
     expect((await t.releases.recent(false, ["1.0.0", "stable"])).map((r) => r.tag)).toEqual(["1.0.0"]);
   });
+
+  it("compare turns an answer newest first oldest first; without parent_ids one merge_base request decides the ancestry", async () => {
+    const [a, b, c] = ["feat: a", "fix: b", "chore: c"].map((m) => gl.commit(m));
+    const row = (id: string, title: string, parent_ids?: string[]) => ({ id, title, message: `${title}\n\nbody`, ...(parent_ids && { parent_ids }) });
+    let answer: unknown;
+    const asked: string[] = [];
+    gl.fail = (_, p) => (asked.push(p), p.includes("repository/compare") ? Response.json(answer) : undefined);
+    answer = { commit: row(c, "chore: c", [b]), commits: [row(c, "chore: c", [b]), row(b, "fix: b", [a])], compare_same_ref: false };
+    const both = [
+      { sha: b, subject: "fix: b" },
+      { sha: c, subject: "chore: c" },
+    ];
+    expect(await t.compare(a, c)).toEqual(both);
+    answer = { commit: row(c, "chore: c"), commits: [row(b, "fix: b"), row(c, "chore: c")], compare_same_ref: false };
+    asked.length = 0;
+    expect(await t.compare(a, c)).toEqual(both);
+    expect(asked.filter((p) => p.includes("merge_base"))).toHaveLength(1);
+    expect(await t.compare(c, a)).toBeNull();
+  });
 });
 
 describe("repository references (GitLab)", () => {

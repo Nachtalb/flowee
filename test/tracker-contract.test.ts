@@ -157,6 +157,34 @@ describe.each(Object.keys(HARNESSES) as TrackerKind[])("tracker contract: %s", (
     expect(await t.contains(br, b)).toBe(false);
   });
 
+  it("compares in one request: the commits after base oldest first, [] when identical, null when diverged or unknown", async () => {
+    expect(await t.tip("main")).toBeNull();
+    const a = h.commit("feat: a (#1)");
+    const b = h.commit("fix: b (#2)\n\nbody");
+    const c = h.commit("chore: c");
+    expect(await t.compare(a, c)).toEqual([
+      { sha: b, subject: "fix: b (#2)" },
+      { sha: c, subject: "chore: c" },
+    ]);
+    expect(await t.compare(a, "main")).toEqual([
+      { sha: b, subject: "fix: b (#2)" },
+      { sha: c, subject: "chore: c" },
+    ]);
+    expect(await t.compare(c, c)).toEqual([]);
+    expect(await t.compare(c, a)).toBeNull();
+    expect(await t.compare("f".repeat(40), c)).toBeNull();
+    const br = h.push("flowee/3");
+    expect(await t.compare(br, c)).toBeNull();
+    expect(await t.tip("main")).toEqual({ sha: c, subject: "chore: c" });
+    expect((await t.tip("flowee/3"))?.sha).toBe(br);
+    expect(await t.tip("nope/none")).toBeNull();
+    // GitHub's compare answers at most 250 commits: more is not whole
+    if (kind === "github") {
+      for (let i = 0; i < 250; i++) h.commit(`chore: x${i}`);
+      expect(await t.compare(a, "main")).toBeNull();
+    }
+  });
+
   it("reads at most 1000 commits of a branch per command and refuses beyond it in one sentence", async () => {
     for (let i = 0; i < 1001; i++) h.commit(`chore: c${i}`);
     await expect(t.commits("main", "2026-01-01T00:00:00Z")).rejects.toMatchObject({

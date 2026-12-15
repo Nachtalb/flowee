@@ -1,7 +1,7 @@
 // One workspace's ticket flow: the commands of the HTTP API, the queues, the lease reaper. Tracker, chat, storage
 // and time come in through ports; the chart decides every transition.
 import type { Clock } from "../ports/clock";
-import type { Issue } from "../ports/tracker";
+import type { Commit, Issue } from "../ports/tracker";
 import type { Secrets } from "../ports/secrets";
 import type { Store } from "../ports/store";
 import { parseCard } from "./card";
@@ -9,6 +9,7 @@ import { BUILTIN, type Flow, type InputRule } from "./chart";
 import { type Repo, type Repos, SLOT } from "./repos";
 import { type Caller, type Ctx, check, fire, pick } from "./engine";
 import { codeView, untrustedQueue } from "./code";
+import { listedOf, record } from "./commits";
 import { Webhooks } from "./events";
 import { Agents } from "./agents";
 import { housekeeping } from "./housekeeping";
@@ -153,11 +154,9 @@ export class Flowee {
     return o ? { from: o.origin, instance: o.instance, ts: iso(o.ts) } : undefined;
   }
 
-  /** Shas of the ticket's commits on the main branch, oldest first. */
+  /** Shas of the ticket's commits on the main branch, oldest first (Flowee's list of them, src/core/commits.ts). */
   async commitsOf(t: Ticket): Promise<string[]> {
-    const tags = this.tracker.commitTags(t.n, this.flow.options.commitSuffix);
-    const { repo } = this.tracker.at(t.n);
-    return (await repo.tracker.commits(repo.branch, t.issue.createdAt)).filter((c) => tags.some((tag) => c.subject.trimEnd().endsWith(tag))).map((c) => c.sha);
+    return listedOf(this, t.n);
   }
 
   ctx(caller: Caller, t: Ticket, event: string, input: Body = {}): Ctx {
@@ -316,7 +315,9 @@ export class Flowee {
     const n = this.tracker.need(b.n);
     const data: Body = {};
     const input = this.input(c, cmd, b, data);
+    const pushed = b.pushed === undefined ? undefined : this.pushedOf(b.pushed);
     const t = await this.ticket(n);
+    if (pushed) await this.report(this.tracker.at(n).repo, pushed);
     const x = this.ctx(c, t, cmd, input);
     Object.assign(x.data, data);
     const held = !!this.claim(n);
@@ -325,6 +326,29 @@ export class Flowee {
     const withState = this.flow.options.commands[cmd]?.state !== false;
     const moved = x.from !== t.state || (held && !this.claim(n));
     return { ...(withState ? { state: t.state } : {}), ...x.out, ...(moved ? { wake: await this.wakeOf(t) } : {}) };
+  }
+
+  /** `POST /v1/pushed`: the client's report of a push to the main branch of the repository `origin` names. */
+  async pushed(b: Body) {
+    const p = this.pushedOf(b);
+    const origin = str(b.origin).replace(/\/+$/, "").replace(/\.git$/i, "").toLowerCase();
+    const repo = this.tracker.multi ? this.tracker.list.find((r) => [`/`, `:`].some((x) => origin.endsWith(x + r.repo.toLowerCase()))) : this.tracker.list[0];
+    if (!repo) return { recorded: 0 };
+    await this.report(repo, p);
+    return { recorded: p.commits.length };
+  }
+
+  /** A report's `before` and `commits`, shape-checked. */
+  pushedOf(v: unknown): { before: string; commits: Commit[] } {
+    const p = v as { before?: unknown; commits?: unknown } | null;
+    const cs = p?.commits as { sha?: unknown; subject?: unknown }[];
+    if (!p || typeof p !== "object" || typeof p.before !== "string" || !SHA.test(p.before) || !Array.isArray(cs) || cs.length < 1 || cs.length > 250 || cs.some((c) => !c || typeof c.sha !== "string" || !SHA.test(c.sha) || typeof c.subject !== "string"))
+      throw new Fail(400, "bad_request", "pushed must be {before: a 40-character sha, commits: 1 to 250 of {sha, subject}}.");
+    return { before: p.before, commits: cs.map((c) => ({ sha: c.sha as string, subject: c.subject as string })) };
+  }
+
+  private async report(repo: Repo, p: { before: string; commits: Commit[] }) {
+    await record(this, repo, p.commits[p.commits.length - 1].sha, p).catch((e) => console.error("commits", repo.repo, e));
   }
 
   async queue(c: Caller) {

@@ -73,12 +73,15 @@ export class GitHubHooks implements Hooks {
       case "push": {
         const ref = String(p.ref ?? "");
         if (ref.startsWith("refs/tags/")) return [{ kind: "tag", repo, tag: ref.slice(10), sha: sha(p.after) }];
-        if (ref.startsWith("refs/heads/")) return [{ kind: "push", repo, branch: ref.slice(11), sha: sha(p.after) }];
+        const commits = (Array.isArray(p.commits) ? p.commits : []).map((c: { id: string; message: string }) => ({ sha: String(c.id), subject: String(c.message ?? "").split("\n")[0] }));
+        // GitHub cuts the list at 2048 commits: the chain is not whole then
+        const before = commits.length >= 2048 ? null : sha(p.before);
+        if (ref.startsWith("refs/heads/")) return [{ kind: "push", repo, branch: ref.slice(11), sha: sha(p.after), before, commits }];
         return [];
       }
       case "create":
       case "delete":
-        return p.ref_type === "tag" ? [{ kind: "tag", repo, tag: String(p.ref), sha: null }] : p.ref_type === "branch" ? [{ kind: "push", repo, branch: String(p.ref), sha: null }] : [];
+        return p.ref_type === "tag" ? [{ kind: "tag", repo, tag: String(p.ref), sha: null }] : p.ref_type === "branch" ? [{ kind: "push", repo, branch: String(p.ref), sha: null, before: null, commits: [] }] : [];
       case "pull_request": {
         const pr = p.pull_request ?? {};
         const a = p.action;

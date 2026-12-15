@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { SLOT } from "../src/core/repos";
 import type { FakeGitHub, FakeTelegram } from "./fake";
 import { FakeCode } from "./fake-code";
-import { CARD_Q, call, claim, hook, inFlow, setup, wipe } from "./helpers";
+import { CARD_Q, call, claim, hook, inFlow, pushed, setup, wipe } from "./helpers";
 
 let app: FakeGitHub;
 let lib: FakeGitHub;
@@ -73,6 +73,7 @@ describe("several repositories", () => {
     });
     const a = lib.commit("feat: one (#1)");
     const b = lib.commit("fix: two (lib#1)");
+    await pushed(lib, "dev1", "m");
     const r = await m("dev1", "handoff", { n: "lib#1", comment: "done" });
     expect(r.body).toEqual({ ok: true, state: "ready for testing", commits: [a, b], wake: [{ role: "tester", n: "lib#1", key: "flowee:multi:lib#1:1" }] });
     expect(lib.last(1)).toBe(`Developer: done\n\nCommits: ${a} ${b}`);

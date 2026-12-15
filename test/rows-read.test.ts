@@ -14,7 +14,7 @@ import { call, inObject } from "./helpers";
 import workspaces from "./workspaces.json";
 
 /** Tables whose rows pile up with time and use: a query of the hot paths may not scan them whole. */
-const GROWING = ["mirror", "idem", "updates", "deliveries", "answers", "entered", "inbox", "messages", "handed", "origins", "tui_frames", "tui_files", "tui_log", "sessions", "pending", "kv", "workspaces", "vault"];
+const GROWING = ["mirror", "idem", "updates", "deliveries", "answers", "entered", "inbox", "messages", "handed", "origins", "commits", "tui_frames", "tui_files", "tui_log", "sessions", "pending", "kv", "workspaces", "vault"];
 const STORED = 2000;
 
 type Measured = { read?: number; scans: string[] };
@@ -85,6 +85,7 @@ describe("a workspace on webhooks", () => {
       s.exec("INSERT INTO messages VALUES (?, ?, 'card', NULL, 0)", 5_000_000 + n, n);
       s.exec("INSERT INTO handed VALUES (?, ?)", n, String(n).padStart(40, "0"));
       s.exec("INSERT INTO origins VALUES (?, 'board review', 'dev1', ?)", n, now);
+      s.exec("INSERT INTO commits (slot, sha, subject, n) VALUES (0, ?, ?, ?)", String(n).padStart(40, "c"), `feat: x (#${n})`, n);
       s.exec("INSERT INTO tui_frames VALUES (?, ?)", `frame-${i}`, now);
     }
   };
@@ -97,6 +98,8 @@ describe("a workspace on webhooks", () => {
       tick: await measure(inside, tick),
       queue: await measure(inside, () => call("dev1", "queue", undefined, undefined, "h")),
       next: await measure(inside, () => call(dev, "next", {}, undefined, "h")),
+      // a ticket's commits come through the index on their ticket, whatever else is listed
+      show: await measure(inside, () => call("dev1", "show?n=6", undefined, undefined, "h")),
       delivery: await measure(inside, () => deliver(WS, WS, "issues", GH.issues("acme/hooks", 2), s)),
       alarm: await measure(inside, () => inObject((o: Workspace) => o.host.alarm(), WS)),
     };
@@ -135,7 +138,7 @@ describe("a workspace on webhooks", () => {
   it("queue reads the open tickets it answers from, not the stored ones; next, a delivery and its alarm alike", () => {
     if (!counted(small.queue)) return;
     expect(small.queue.read).toBeLessThanOrEqual(OPEN.length + 15);
-    for (const k of ["queue", "next", "delivery", "alarm"] as const) expect((large[k].read as number) - (small[k].read as number), k).toBeLessThanOrEqual(5);
+    for (const k of ["queue", "next", "show", "delivery", "alarm"] as const) expect((large[k].read as number) - (small[k].read as number), k).toBeLessThanOrEqual(5);
   });
 });
 

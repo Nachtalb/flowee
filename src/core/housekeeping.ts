@@ -2,6 +2,7 @@
 // tested tag, the chart's ticks (docs/flows.md, "Features"), for the repositories whose listing was due (all of them when polled).
 import type { Issue } from "../ports/tracker";
 import { fileAlertTickets, fileDependencyTickets, moveTestedTag } from "./code";
+import { catchUp } from "./commits";
 import { fire, pick } from "./engine";
 import { type Repo, SLOT } from "./repos";
 import type { Flowee } from "./service";
@@ -9,6 +10,7 @@ import type { Flowee } from "./service";
 export async function housekeeping(f: Flowee, repos: Repo[] = f.tracker.list) {
   await fileDependencyTickets(f, repos).catch((e) => console.error("dependency tickets", e));
   await fileAlertTickets(f, repos).catch((e) => console.error("security alert tickets", e));
+  for (const r of repos) await catchUp(f, r).catch((e) => console.error("commits", r.repo, e));
   await moveTestedTag(f, repos).catch((e) => console.error("tested tag", e));
   if (!f.flow.options.ticks?.length) return;
   const slots = new Set(repos.map((r) => r.slot));
