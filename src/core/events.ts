@@ -56,6 +56,14 @@ export interface SyncStatus {
   }[];
 }
 
+/** A closed ticket the owner is told of; `dropped`: closed as not planned. */
+export interface Closed {
+  n: number;
+  title: string;
+  url: string;
+  dropped: boolean;
+}
+
 const MIN = 60e3;
 /** A difference younger than this may still be on its way as a delivery. */
 const IN_FLIGHT = 2 * MIN;
@@ -123,6 +131,21 @@ export class Webhooks {
     this.f.db.exec("INSERT OR REPLACE INTO mirror VALUES (?, ?)", i.n, JSON.stringify(i));
   }
 
+  /** A ticket was closed: kept until the envoy tells the owner (`closes()`). */
+  closed(i: Issue, dropped = false) {
+    if (!this.f.envoy) return;
+    this.setMeta("closes", JSON.stringify([...this.pending(), { n: i.n, title: i.title, url: i.url, dropped }]));
+  }
+
+  private pending = () => JSON.parse(this.meta("closes") ?? "[]") as Closed[];
+
+  /** The closes not yet told, taken off the list: each is handed out once. */
+  closes(): Closed[] {
+    const all = this.pending();
+    if (all.length) this.f.db.exec("DELETE FROM meta WHERE k = 'closes'");
+    return all;
+  }
+
   /** `GET /v1/board`: every ticket the mirror knows with its board column (the state's `meta.status`), no tracker call. */
   board() {
     return this.f.tracker.list.flatMap((r) =>
@@ -151,7 +174,11 @@ export class Webhooks {
     const issues = (await r.tracker.openIssues()).map((i) => ({ ...i, n: this.f.tracker.id(r, i.n) }));
     const listed = new Set(issues.map((i) => i.n));
     // an open ticket missing from the listing was closed: kept as such for the board
-    for (const i of this.mirrored(r)) if (!listed.has(i.n)) this.put({ ...i, open: false });
+    for (const i of this.mirrored(r))
+      if (!listed.has(i.n)) {
+        this.closed(i);
+        this.put({ ...i, open: false });
+      }
     for (const i of issues) this.put(i);
     const st = this.state(r);
     st.listed = this.f.clock.now();
@@ -270,13 +297,16 @@ export class Webhooks {
     const f = this.f;
     const id = f.tracker.id(r, n);
     const old = f.rows<{ issue: string }>("SELECT issue FROM mirror WHERE n = ?", id)[0];
-    const before = old ? f.stateOrNull(JSON.parse(old.issue) as Issue) : null;
+    const was = old ? (JSON.parse(old.issue) as Issue) : null;
+    const before = was ? f.stateOrNull(was) : null;
     let i: Issue | null = null;
     try {
       i = await f.tracker.issue(id);
     } catch (e) {
       if (!(e instanceof Fail) || e.code !== "not_found") throw e;
     }
+    // closed on the tracker by hand: Flowee's own closes are in the mirror already (`follow`)
+    if (i && !i.open && was?.open) this.closed(i);
     if (i) this.put(i);
     else if (f.db.exec("DELETE FROM mirror WHERE n = ?", id).rowsWritten) this.changes++;
     if (i?.open && ticks) await tickTicket(f, i);

@@ -6,7 +6,7 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { createHash } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Content, Item } from "../src/envoy/render";
-import { btn, card, details, facts, heading, list, nav, newBar, okRow, option, options, panel, paragraphs, overview, postponed, question, results, row, text, warning } from "../src/envoy/render";
+import { btn, card, closedLine, details, facts, heading, list, nav, newBar, okRow, option, options, panel, paragraphs, overview, postponed, question, results, row, text, warning } from "../src/envoy/render";
 import type { View } from "../src/ports/chat";
 import type { Instance } from "../src/runtime/cloudflare/worker";
 import worker from "../src/index";
@@ -58,6 +58,8 @@ const BLOCKS: [string, View][] = [
   ["panel", panel([Q, T, D], 1, 2, NOW)],
   ["todo", [...paragraphs("☀️ <b>Good morning: 3 open</b>"), facts([["❓ #1 Blue or green"], ["🧪 #2 Lessons"]]), row(btn("▶ Start", "n"))]],
   ["notice", paragraphs("⚡ Instant updates are off for acme/shop: Flowee polls every minute.")],
+  ["closed", paragraphs(closedLine("#56", "https://github.com/acme/shop/issues/56", "Inbox bar: one-row table with ticket counts per state group", false))],
+  ["dropped", paragraphs(closedLine("app#7", "https://github.com/acme/app/issues/7", "A title that is longer than seventy characters and so is cut where the digest cuts its lines", true))],
   [
     "choices and toggles",
     [

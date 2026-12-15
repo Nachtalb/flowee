@@ -121,6 +121,10 @@ export function cut(s: string, max: number): string {
   return c.length <= max ? s : `${c.slice(0, max - 1).join("").trimEnd()}…`;
 }
 
+/** The line for a closed ticket: ✅ done, 🗑 dropped. */
+export const closedLine = (label: string, url: string, title: string, dropped: boolean) =>
+  `${dropped ? "🗑" : "✅"} <a href="${esc(url)}">${esc(label)}</a> ${esc(cut(title, 70))}`;
+
 // ---- the building blocks of every screen: envoy, wizard and menu (docs/chat-style.md) ----
 
 /** A button pressed back to the bot. */

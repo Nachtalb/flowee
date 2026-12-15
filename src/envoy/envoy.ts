@@ -12,6 +12,7 @@ import {
   btn,
   type Content,
   card,
+  closedLine,
   esc,
   facts,
   hasTerms,
@@ -1009,13 +1010,21 @@ export class Envoy implements Inbox {
     await this.send(esc(text), true);
   }
 
-  /** The poller's minute: inbox sync, new item notes, the menu counts, the digest. */
+  /** One quiet line per ticket closed since the last call, the bar after them; a line the chat refuses is left out. */
+  async closes() {
+    const done = this.f.events.closes();
+    for (const c of done) await this.send(closedLine(this.f.label(c.n), c.url, c.title, c.dropped), true).catch((e) => console.warn("closed line", c.n, e));
+    if (done.length && this.get(KV.nav) !== undefined) await this.navView().then((v) => this.postNav(v)).catch((e) => console.warn("bar", e));
+  }
+
+  /** The poller's minute: inbox sync, new item notes, closed tickets, the menu counts, the digest. */
   async tick() {
     // the inbox follows the mirror: unchanged since the last sync, there is nothing to bring in line
     const seen = this.f.events.changes;
     if (seen !== this.synced) await this.sync().then(() => void (this.synced = seen), (e) => console.warn("poll failed", e));
     for (const q of this.rows<{ n: number }>("SELECT n FROM inbox WHERE status = 'queued' ORDER BY ts, n"))
       await this.sendCard(q.n).catch((e) => console.error("notification failed", q.n, e));
+    await this.closes();
     await this.refreshMenu().catch((e) => console.warn("menu", e));
     await this.digest().catch((e) => console.error("digest failed", e));
   }

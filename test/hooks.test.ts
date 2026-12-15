@@ -412,6 +412,33 @@ describe("alarms", () => {
   });
 });
 
+describe("closed tickets", () => {
+  const lines = () => sent().filter((m) => /<p>(✅|🗑) <a /.test(m));
+
+  it("closed by hand: one ✅ line from the delivery, none from its redelivery or the reconcile; Flowee's own close is not told again by its delivery", async () => {
+    fx.hk.add({ state_label: "ready" });
+    fx.hk.add({ state_label: "board review" });
+    await cron();
+    const s = await secret();
+    change(1, [], T, false);
+    await deliver("hooks", "hooks", "issues", GH.issues("acme/hooks", 1), s);
+    await alarm();
+    expect(lines()).toHaveLength(1);
+    expect(lines()[0]).toContain('✅ <a href=\\"https://github.com/acme/hooks/issues/1\\">#1</a> Ticket 1');
+    await deliver("hooks", "hooks", "issues", GH.issues("acme/hooks", 1), s);
+    await alarm();
+    T += 31 * MIN;
+    await cron();
+    expect(lines()).toHaveLength(1);
+    expect((await call("board", "approve", { n: 2 }, undefined, "h")).body.state).toBe("closed");
+    await deliver("hooks", "hooks", "issues", GH.issues("acme/hooks", 2), s);
+    await alarm();
+    T += 31 * MIN;
+    await cron();
+    expect(lines()).toHaveLength(2);
+  });
+});
+
 describe("board", () => {
   it("GET /v1/board: every ticket the mirror knows with its board column, closed ones as Done, no tracker call", async () => {
     fx.hk.add({ state_label: "ready" });

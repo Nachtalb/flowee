@@ -270,6 +270,60 @@ exports[`every view in the terminal > 80x24: no overflow, no cut button, every b
  ? shows every key."
 `;
 
+exports[`every view in the terminal > 80x24: no overflow, no cut button, every button reachable > closed 80x24 1`] = `
+" Flowee · Shop                                             ◌ connecting  ? help
+┌─ Inbox ──────────────────────────────────────────────────────────────────────┐
+│ Loading…                                                                     │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+┏━ Flowee ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ Fetching the inbox…                                                          ┃
+┃ ┏━ Notices · Esc closes ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┃
+┃ ┃ 11-23 09:00                                                              ┃ ┃
+┃ ┃ ✅ #56 Inbox bar: one-row table with ticket counts per state group       ┃ ┃
+┃ ┃                                                                          ┃ ┃
+┃ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+
+ 🔔 ✅ #56 Inbox bar: one-row table with ticket counts per state g…   ! 1 notice"
+`;
+
+exports[`every view in the terminal > 80x24: no overflow, no cut button, every button reachable > dropped 80x24 1`] = `
+" Flowee · Shop                                             ◌ connecting  ? help
+┌─ Inbox ──────────────────────────────────────────────────────────────────────┐
+│ Loading…                                                                     │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+┏━ Flowee ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ Fetching the inbox…                                                          ┃
+┃ ┏━ Notices · Esc closes ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┃
+┃ ┃ 11-23 09:00                                                              ┃ ┃
+┃ ┃ 🗑 app#7 A title that is longer than seventy characters and so is cut    ┃ ┃
+┃ ┃ where th…                                                                ┃ ┃
+┃ ┃                                                                          ┃ ┃
+┃ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+
+ 🔔 🗑 app#7 A title that is longer than seventy characters and so…   ! 1 notice"
+`;
+
 exports[`every view in the terminal > 80x24: no overflow, no cut button, every button reachable > list empty 80x24 1`] = `
 " Flowee · Shop                                             ◌ connecting  ? help
 ┌─ Inbox ──────────────────────────────────────────────────────────────────────┐
@@ -1805,6 +1859,92 @@ exports[`every view in the terminal > 140x40: no overflow, no cut button, every 
 └────────────────────────────────────────────────┘┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 
  ? shows every key."
+`;
+
+exports[`every view in the terminal > 140x40: no overflow, no cut button, every button reachable > closed 140x40 1`] = `
+" Flowee · Shop                                                                                                         ◌ connecting  ? help
+┌─ Inbox ────────────────────────────────────────┐┏━ Flowee ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ Loading…                                       │┃ Fetching the inbox…                                                                    ┃
+│                                                │┃ n opens the next item, t writes a new ticket, l lists them all, ? shows every key.     ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                        ┏━ Notices · Esc closes ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓                        ┃
+│                        ┃ 11-23 09:00                                                                            ┃                        ┃
+│                        ┃ ✅ #56 Inbox bar: one-row table with ticket counts per state group                     ┃                        ┃
+│                        ┃                                                                                        ┃                        ┃
+│                        ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+└────────────────────────────────────────────────┘┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+
+ 🔔 ✅ #56 Inbox bar: one-row table with ticket counts per state group                                                            ! 1 notice"
+`;
+
+exports[`every view in the terminal > 140x40: no overflow, no cut button, every button reachable > dropped 140x40 1`] = `
+" Flowee · Shop                                                                                                         ◌ connecting  ? help
+┌─ Inbox ────────────────────────────────────────┐┏━ Flowee ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ Loading…                                       │┃ Fetching the inbox…                                                                    ┃
+│                                                │┃ n opens the next item, t writes a new ticket, l lists them all, ? shows every key.     ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                        ┏━ Notices · Esc closes ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓                        ┃
+│                        ┃ 11-23 09:00                                                                            ┃                        ┃
+│                        ┃ 🗑 app#7 A title that is longer than seventy characters and so is cut where th…        ┃                        ┃
+│                        ┃                                                                                        ┃                        ┃
+│                        ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+│                                                │┃                                                                                        ┃
+└────────────────────────────────────────────────┘┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+
+ 🔔 🗑 app#7 A title that is longer than seventy characters and so is cut where th…                                               ! 1 notice"
 `;
 
 exports[`every view in the terminal > 140x40: no overflow, no cut button, every button reachable > list empty 140x40 1`] = `

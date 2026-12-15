@@ -48,7 +48,8 @@ and `✖ Cancel` on one row, `« Back` / `« All workspaces` in the menu. Counte
 
 Emoji vocabulary: 🆕 new workspace, ✏️ change, 📂 workspaces, 📥 import, 📤 export, 🔑 secrets and tokens, 🤖 a bot,
 💬 a chat, 👥 a group, 🔀 way of working, 📦 repositories, ⏸ / ▶ paused / running, 🗑 delete, ✅ done or confirm,
-✖ cancelled, ⌛ expired, ⚠️ a problem, 👋 welcome; the envoy's own: 🧪 ❓ ⚖️ 💤 👀 📎 ✨ ➕ 📋 📥 📊 🔎 ⏭ ◀ ▶, and in the bar's
+✖ cancelled, ⌛ expired, ⚠️ a problem, 👋 welcome; the envoy's own: 🧪 ❓ ⚖️ 💤 👀 📎 ✨ ➕ 📋 📥 📊 🔎 ⏭ ◀ ▶, ✅ a closed
+ticket and 🗑 a dropped one (its line, docs/envoy.md row 57), and in the bar's
 row of counts 📥 queued, 🛠 being built, 🔬 being tested, 👤 with the owner, 📦 awaiting release, 💤 postponed.
 
 ## Wording
@@ -126,7 +127,7 @@ version or build, triage, on the pass, hand-off, binding, instance bot, slot, pr
    refusal is one sentence in the toast) and ❓ How do I use these? (the served `/docs/agents/`). A press on it is
    never taken as the living message.
 3. Another chat: the confirmation in a group (`✅ Tickets of <id> appear here`).
-4. The envoy's notices and statuses as docs/envoy.md specifies them (rows 11, 37 to 41, 44, 48 and 54, and its toasts).
+4. The envoy's notices and statuses as docs/envoy.md specifies them (rows 11, 37 to 41, 44, 48, 54 and 57, and its toasts).
    They are rich messages like every other screen: one paragraph per line, the digest's items as a one-column
    table with ▶ Start under it, the filing status edited in place. There is no plain message left: the Chat port
    has no `text`/`editText`, and `test/chat-style.test.ts` fails if one comes back.

@@ -32,6 +32,8 @@ export interface Inbox {
   setup(): Promise<Record<string, string>>;
   /** A one-line note to the owner (webhooks off or back on). */
   notice?(text: string): Promise<void>;
+  /** Tells the owner of the tickets closed since the last call; never throws. */
+  closes?(): Promise<void>;
 }
 
 export type Body = Record<string, unknown>;
@@ -319,6 +321,7 @@ export class Flowee {
     Object.assign(x.data, data);
     const held = !!this.claim(n);
     await fire(x);
+    if (t.state === this.flow.closed) await this.envoy?.closes?.();
     const withState = this.flow.options.commands[cmd]?.state !== false;
     const moved = x.from !== t.state || (held && !this.claim(n));
     return { ...(withState ? { state: t.state } : {}), ...x.out, ...(moved ? { wake: await this.wakeOf(t) } : {}) };

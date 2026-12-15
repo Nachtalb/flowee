@@ -652,6 +652,86 @@ describe("new ticket (7, 43-46)", () => {
   });
 });
 
+describe("closed tickets (57)", () => {
+  const LINE = (n: number, emoji = "✅", title = `Ticket ${n}`) => `<p>${emoji} <a href="${ISSUE(n)}">#${n}</a> ${title}</p>`;
+  const lines = () => rich().filter((m) => /^<p>(✅|🗑) <a /.test(html(m)));
+  const cron = () => inFlow((f) => f.cron());
+
+  it("approve sends one quiet ✅ line without buttons, for a ticket the owner never saw and for one answered; a long title is cut", async () => {
+    gh.add({ number: 1, state_label: "board review", title: "x".repeat(80) });
+    await call("board", "approve", { n: 1 });
+    expect(lines()).toHaveLength(1);
+    expect(lines()[0]).toMatchObject({ rich_message: { html: LINE(1, "✅", `${"x".repeat(69)}…`) }, disable_notification: true });
+    expect(lines()[0].reply_markup).toBeUndefined();
+    const note = await escalated(2);
+    await hook(msg("Green.", note));
+    tg.calls = [];
+    await call("board", "approve", { n: 2 });
+    expect(lines().map(html)).toEqual([LINE(2)]);
+  });
+
+  it("the tester's pass that closes sends ✅, drop sends 🗑", async () => {
+    gh.add({ number: 1, state_label: "testing" });
+    const c = gh.commit("feat: thing (#1)");
+    await claim(1, "tester", "tester");
+    expect((await call("tester", "pass", { n: 1, comment: "All good", build: c, gates: { sha: c, ok: true } })).body.state).toBe("closed");
+    gh.add({ number: 2, state_label: "ready", title: "a <b> & c" });
+    await call("board", "drop", { n: 2, comment: "duplicate" });
+    expect(lines().map(html)).toEqual([LINE(1), LINE(2, "🗑", "a &lt;b&gt; &amp; c")]);
+  });
+
+  it("each close is told once: a retried command, later listings; a reopened ticket that closes again gets a second line", async () => {
+    gh.add({ number: 1, state_label: "board review" });
+    await cron();
+    await call("board", "approve", { n: 1, comment: "fine" }, "k1");
+    await call("board", "approve", { n: 1, comment: "fine" }, "k1");
+    expect((await call("board", "approve", { n: 1 })).body.error).toBe("wrong_state");
+    await cron();
+    await cron();
+    expect(lines().map(html)).toEqual([LINE(1)]);
+    gh.issues.get(1)!.state = "open";
+    await cron();
+    gh.issues.get(1)!.state = "closed";
+    await cron();
+    await cron();
+    expect(lines().map(html)).toEqual([LINE(1), LINE(1)]);
+  });
+
+  it("closed by hand on the tracker: ✅ once at the next listing; nothing for tickets closed before the first one", async () => {
+    gh.add({ number: 1, state: "closed" });
+    gh.add({ number: 2, state_label: "ready" });
+    await cron();
+    expect(lines()).toEqual([]);
+    gh.issues.get(2)!.state = "closed";
+    await cron();
+    await cron();
+    expect(lines().map(html)).toEqual([LINE(2)]);
+  });
+
+  it("the bar stays the last message; without a bar none is made", async () => {
+    gh.add({ number: 1, state_label: "board review" });
+    await call("board", "approve", { n: 1 });
+    expect(rich().map(html)).toEqual([LINE(1)]);
+    await hook(msg("/start"));
+    const bar = rich().at(-1)!.id;
+    tg.calls = [];
+    gh.add({ number: 2, state_label: "board review" });
+    await call("board", "approve", { n: 2 });
+    expect(rich().map(html)).toEqual([LINE(2), nav(undefined, 0, {})]);
+    expect(tg.of("deleteMessage").map((d) => d.message_id)).toEqual([bar]);
+  });
+
+  it("a chat that is down does not fail the close; the line is left out, never sent later twice", async () => {
+    gh.add({ number: 1, state_label: "board review" });
+    tg.down = true;
+    expect((await call("board", "approve", { n: 1 })).body.state).toBe("closed");
+    tg.down = false;
+    tg.calls = [];
+    await cron();
+    expect(lines()).toEqual([]);
+  });
+});
+
 describe("commands, digest, old interface (1-11, 33, 48, 49, 52)", () => {
   it("/stats", async () => {
     await escalated();

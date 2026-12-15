@@ -47,6 +47,7 @@ export const ACTIONS: Record<string, Action> = {
     if (m.closed) Object.assign(patch, { open: false, reason: (p.reason as IssuePatch["reason"]) ?? "completed" });
     else if (!c.t.issue.open) patch.open = true;
     await c.f.tracker.update(c.t.n, patch, `the label change of ${c.f.label(c.t.n)}`);
+    if (m.closed) c.f.events.closed(c.t.issue, patch.reason === "not_planned");
   },
 
   async updateBody(c) {
