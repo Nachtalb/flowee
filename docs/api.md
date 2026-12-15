@@ -77,7 +77,8 @@ hand out and keep.
 Who may call what (`test/permissions-api.test.ts` walks every cell). Read: `GET /v1/roles`, `/v1/agents`,
 `/v1/agents/<name>`, `/v1/sync`, `/v1/board`, `/v1/ready`. Manage: `POST /v1/agents`, `PATCH` and `DELETE /v1/agents/<name>`.
 Own commands: those `GET /v1/roles` lists for the agent's role (`whoami`, `queue`, `show`, `next`, `heartbeat`
-among them); other commands: the rest of the flow's. ✓: allowed; the role comes from the agent's record.
+among them) and `POST /v1/pushed` (every role); other commands: the rest of the flow's. ✓: allowed; the role comes
+from the agent's record.
 
 | Token (`agents.secrets`) | `X-Flowee-Agent` | Read | Manage | Own commands | Other commands |
 |---|---|---|---|---|---|
@@ -112,12 +113,12 @@ among them); other commands: the rest of the flow's. ✓: allowed; the role come
 | `GET /v1/sync` | | `sync: {webhooks, repos: [{alias, repo, mode: "webhook" \| "poll", reason?, via?: "api" \| "manual", missing?, url?, lastDelivery?, lastListing?}]}`: how each repository learns of changes |
 | `GET /v1/board` | | `tickets: [{n, url, status}]` by ticket: every ticket the mirror knows (docs/webhooks.md), open ones and those it saw close; `status` is the board column of its state (the chart's `meta.status`, as `tracker.project` sets it; closed: `Done`), `null` without one. No tracker call, so a board sync kept outside the instance can poll it |
 | `GET /v1/ready` | | `ready: [{n, role, state, key, since}]`: every role's work that `next` would hand out to an agent holding nothing (claimable states, their guards, no claimed ticket; per role in `next`'s order; the owner role never); `held: [{n, role, agent, touched, expires}]`: the claims and when their lease lapses; `agents: [{name, role, paused, holds}]`; `source` as in `queue`. It claims nothing and changes no agent's `seen`; from the mirror where webhooks keep it current, no tracker call |
-| `GET /v1/show?n=N` | | `n`, `title`, `state`, `claim`, `depends_on`, `blocked_by`, `commits`, `origin` (board review), `answers: [{ts, text}]` |
+| `GET /v1/show?n=N` | | `n`, `title`, `state`, `claim`, `depends_on`, `blocked_by`, `commits` (from Flowee's list of the main branch's commits, docs/webhooks.md), `origin` (board review), `answers: [{ts, text}]` |
 | `POST /v1/next` | `{}` | `ticket: {n, title, state, resumed, origin?, answers?}` or `ticket: null` |
 | `POST /v1/heartbeat` | `{n}` | `touched` |
 | `POST /v1/release` | `{n, comment}` | `state` |
 | `POST /v1/file` | `{title, body, repo?}` (`repo`: an alias, default the first repository) | `n`, `url` |
-| `POST /v1/handoff` | `{n, comment}` | `state`, `commits` |
+| `POST /v1/handoff` | `{n, comment, pushed?}` | `state`, `commits` |
 | `POST /v1/pass` | `{n, comment, build, gates: {sha, ok}, owner_check?}` | `state` (`closed` or `board review`) |
 | `POST /v1/fail` | `{n, comment, build}` | `state` |
 | `POST /v1/stuck` | `{n, comment}` | `state` |
@@ -127,6 +128,7 @@ among them); other commands: the rest of the flow's. ✓: allowed; the role come
 | `POST /v1/escalate` | `{n, comment}` (with the owner card) | `state`, `telegram: "sent" \| "queued"` |
 | `POST /v1/approve`, `postpone`, `resume` | `{n, comment?}` | `state` |
 | `POST /v1/answer` | `{n, text}` | `state` |
+| `POST /v1/pushed` | `{origin, before, commits: [{sha, subject}]}` | `recorded`: the number of commits in the report, `0` when no repository matches `origin` (below) |
 | `POST /telegram` | a Telegram update | the chat webhook (`X-Telegram-Bot-Api-Secret-Token`) |
 | `GET /setup` | | per workspace: the profile/webhook steps run (the deploy calls it); a standalone workspace takes the request's origin as the base of its webhook address. Always 200 with one entry per workspace; a workspace whose setup failed is `{"error": "<one sentence>"}` |
 | `POST /hooks/<workspace>/<alias>` | a tracker's webhook delivery | `200 ok` (also a redelivery, and in a paused workspace), `401` with no body for a wrong or missing signature/token or an unknown hook, `413` over 5 MB; the work runs after the response (docs/webhooks.md) |
@@ -139,6 +141,18 @@ becoming-ready: `seq` goes up each time the ticket enters a state, loses its cla
 agent), or `GET /v1/ready` first sees it in a state other than the last one recorded (a label set by hand); the same
 becoming-ready keeps its key, in the answer and in `GET /v1/ready` alike, so a waker that creates one job per key never
 starts two. Old clients ignore the field.
+
+**What was pushed.** Flowee keeps its own list of each repository's main-branch commits (docs/webhooks.md, "The main
+branch's commits"); the client tells it what it pushed, so a workspace without webhooks has the list too.
+`POST /v1/pushed` (any agent of the workspace; not a flow command, so `GET /v1/roles` does not list it) takes
+`origin`, the clone's `git remote get-url origin`, `before`, the main branch's head before the push, and `commits`,
+the pushed commits oldest first, the last one being the new head. The repository is the workspace's only one, or
+with several the one whose `repo` path the origin ends with (without `.git` and a trailing slash, case-insensitive,
+after `/` or `:`); none matches: `recorded: 0`. Any command with `n` may carry the same report as
+`"pushed": {before, commits}` for the ticket's repository; `flowee.py handoff` sends the ticket's commits on the main
+branch and every commit after them there. Both are checked: `before` a 40-hex sha, `commits` 1 to 250 entries of
+`{sha: 40-hex, subject: string}`, else `400 bad_request`. A report that cannot be recorded is logged and never fails
+the command.
 
 ## States and transitions (trunk)
 
@@ -392,4 +406,8 @@ client wakes the agents a command's `wake` names, and `sync [--dry-run]` makes c
 
 Exit codes: 0 ok, 2 refused, 1 failure, 3 `next` found nothing. `pass` sends `HEAD` as the build and refuses
 locally unless `flowee.py gates` passed on a clean `HEAD`; `commit` refuses unless the gates passed on exactly
-the working tree; `push` only ever pushes to the clone's own `origin`.
+the working tree; `push` only ever pushes to the clone's own `origin`. After a push to the main branch, `push`
+reports the pushed commits (`POST /v1/pushed`); a failed report (no `url`, a refusal, the instance unreachable) is
+one line `report skipped: <why>` on stderr and push still exits 0. `handoff N` adds `pushed` when the ticket has
+commits on `origin`'s main branch (at most 250 commits from its first one to the head; otherwise, or when git fails,
+it sends none).

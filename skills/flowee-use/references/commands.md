@@ -26,12 +26,12 @@ come on stdin. Output is the API's JSON without `ok`. Which commands exist depen
 |---|---|
 | `gates` | before every commit; runs `[[gates]]`, one log per step, stops at the first failure |
 | `commit N MSG [PATH…]` | one logical change, after green gates on exactly this tree; signed, suffix appended |
-| `push` | after every commit; on a ticket branch pushes that branch (fast-forward only) |
+| `push` | after every commit; on a ticket branch pushes that branch (fast-forward only); on the main branch it then reports the pushed commits to Flowee (a failed report is one `report skipped:` line, push still exits 0) |
 | `branch N` | (pull requests) switch to the ticket's branch, fetched when it exists, else created from the main branch |
 | `pr N` | (pull requests) push the branch and open or update the pull request; prints `pull: {number, url, branch}` |
 | `checks N` | (pull requests) `green` exit 0 (or merged), `pending: …` exit 3, `failed`/no pull request exit 2 |
 | `merge N` | (`merger: developer`, dependency tickets) merge the pull request with green checks |
-| `handoff N` | done: `ready for testing`; needs a new commit on the main branch ending with the suffix (or an open pull request with green checks / a merged one) |
+| `handoff N` | done: `ready for testing`; needs a new commit on the main branch ending with the suffix (or an open pull request with green checks / a merged one); sends the ticket's commits on `origin`'s main branch along (`pushed`) |
 | `stuck N` | a question or blocker for the board: what you need, the options, your pick, what you pushed |
 
 ## Tester

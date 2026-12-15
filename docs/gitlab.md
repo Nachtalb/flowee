@@ -34,7 +34,7 @@ GitHub; this page lists where GitLab differs and what Flowee does about it.
 | Assignees by login | `assignee_ids` (user ids) | Logins are looked up once each (`GET /users?username=`); an unknown login is `502 gitlab` naming it. GitLab Free allows one assignee. |
 | Close with `state_reason` (`completed`, `not_planned`) | `state_event: close` (no reason) | Both close the issue; `not_planned` also adds the label `tracker.notPlannedLabel` (default `not planned`), which a reopen takes off. |
 | Comments | Notes, including system notes (label changes, closing) | `comments` reads `activity_filter=only_comments`, oldest first, and drops any `system` note: cards and answers are only human notes. |
-| Commits since, compare `base...head` | `repository/commits?ref_name&since`, `repository/merge_base` | `contains(base, head)`: base resolved to a sha (branch or tag names too), then the merge base of both equals base. |
+| Commits since, compare `base...head` | `repository/commits?ref_name&since`, `repository/compare?from&to`, `repository/merge_base` | `compare(base, head)`: one `repository/compare` request (authenticated, it returns every commit); `commits` oldest first (reversed when the first is the answer's latest `commit`); empty: `[]` when `compare_same_ref` or base is an ancestor of head, else null; non-empty: null unless a commit's `parent_ids` names base (without any `parent_ids`, the merge-base check decides); a 404 is null. `contains(base, head)`: base resolved to a sha (branch or tag names too), then the merge base of both equals base. |
 | Pull request | Merge request (`iid`, written `!n`) | `pulls` = merge requests: open from the branch (`Closes #n` in the description: GitLab closes the issue on merge into the default branch), update, find by `source_branch`, the newest open one first, diffs. |
 | Draft pull request | Draft merge request (`Draft:` title prefix) | The title is read without the prefix and a rename keeps it; GitLab refuses to merge a draft: `409 not_mergeable`. |
 | Merge methods merge / squash / rebase | Project's merge method (merge commit, semi-linear, fast-forward) + `squash` | `squash` squashes with the ticket subject (`squash_commit_message`); `merge` and `rebase` merge with the project's method and the subject as `merge_commit_message`. For a linear history (GitHub's rebase) set the project to fast-forward. The merge commit is `merge_commit_sha`, else `squash_commit_sha`, else (fast-forward) the head. |
@@ -60,7 +60,7 @@ GitHub; this page lists where GitLab differs and what Flowee does about it.
 Endpoints the adapter calls (all under `/api/v4`): `GET/POST /projects/:id/issues`,
 `GET/PUT /projects/:id/issues/:iid`, `GET/POST /projects/:id/issues/:iid/notes`, `GET /users?username=`,
 `GET /projects/:id/repository/commits`, `…/commits/:sha`, `…/commits/:sha/diff`, `…/commits/:sha/statuses`,
-`GET /projects/:id/repository/merge_base`, `GET/DELETE /projects/:id/repository/branches/:branch`,
+`GET /projects/:id/repository/compare`, `GET /projects/:id/repository/merge_base`, `GET/DELETE /projects/:id/repository/branches/:branch`,
 `HEAD /projects/:id/repository/files/:path`, `GET /projects/:id/repository/tree`,
 `GET/POST /projects/:id/merge_requests`, `GET/PUT /projects/:id/merge_requests/:iid`, `…/:iid/merge`, `…/:iid/diffs`,
 `GET /projects/:id/pipelines?sha=`, `GET/DELETE /projects/:id/repository/tags/:tag`,
@@ -104,5 +104,7 @@ Maintainer on a protected main (or Developer with "Allowed to merge: Developers 
 - **The wizard** (managed mode) asks for GitHub repositories today; GitLab workspaces come as a document
   (`bun run validate`, then import or deploy). The GitLab link reader is `TRACKERS.gitlab.parseRepo(api)`.
 
-A command reads at most 1000 commits of a branch (`MAX_COMMITS`, as on GitHub); more is refused with `422
-too_many_commits` rather than paging into the Workers subrequest limit.
+Flowee reads the main branch's commits from its own list (docs/webhooks.md, "The main branch's commits"), never by
+paging through the branch: a `Push Hook` carries at most 20 commits (with `total_commits_count`), and a push of more,
+or a lost hook, is filled by one `repository/compare` request. The adapter's `commits(branch, since)` reads at most
+1000 commits (`MAX_COMMITS`, as on GitHub) and refuses more with `422 too_many_commits`; the core does not call it.

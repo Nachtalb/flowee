@@ -36,7 +36,8 @@ command (`next`, `handoff`, `pass`, …) still reads the ticket from the tracker
    from the next listing), so `GET /v1/board` (docs/api.md) lists it too; tickets closed before Flowee listed the
    repository are not in it.
 5. **Reconcile.** With healthy webhooks a full listing runs every `sync.reconcileMinutes` (30) to catch a lost
-   delivery, together with the tracker's own report of the hook (GitHub `last_response`, GitLab `alert_status`).
+   delivery, together with the tracker's own report of the hook (GitHub `last_response`, GitLab `alert_status`)
+   and one compare that catches a lost push (below).
 
 ## Events and what each one does
 
@@ -44,7 +45,7 @@ command (`next`, `handoff`, `pass`, …) still reads the ticket from the tracker
 |---|---|---|
 | `issues` / `Issue Hook` | ticket changed (labels, state, title, assignees, body) | re-read that ticket into the mirror; the chart's ticks on it (`released`); the envoy: a ticket entering the owner's inbox gets its card (its comments are read once for the card), one leaving it goes; a ticket leaving an untested state moves the `tested` tag (`releases.testedTag`) |
 | `issue_comment` / `Note Hook` on an issue | ticket commented | the same for that ticket |
-| `push` / `Push Hook` | branch head moved | on the main branch: the `tested` tag (`releases.testedTag`) |
+| `push` / `Push Hook` | branch head moved, with the pushed commits | on the main branch: the commits join Flowee's list (below), then the `tested` tag (`releases.testedTag`) |
 | `create`, `delete`, `push` of a tag / `Tag Push Hook` | tag moved | the ticks of every open ticket of that repository (`releases.source: tag`), the `tested` tag |
 | `release` / `Release Hook` | release published | the ticks (a card held in `awaiting release` is released when the release has its code), the `tested` tag |
 | `pull_request` / `Merge Request Hook` | pull request opened, updated, merged, closed | opened by a `dependencyTickets` author: the pull request is read once and becomes a ticket |
@@ -58,6 +59,43 @@ someone else) cost no tracker call. Flowee's own writes come back as deliveries 
 Extra repositories (`features.dependencyTickets.repos`) get no webhook: their open pull requests are listed with the
 workspace's first repository's listing, at its reconcile (`sync.reconcileMinutes`) while its webhook is healthy, or
 with its poll (`sync.pollMinutes`) when it is polled.
+
+## The main branch's commits
+
+Flowee keeps its own list of each repository's main-branch commits (sha, subject, order) in the workspace's store
+and never pages through the branch's history in the tracker. The `tested` tag and a ticket's commits (`commits` in
+`show`, the `handoff` check `commitsOnMain`) are read from that list. It is filled like this:
+
+- **A push delivery** on the main branch carries the head before the push and the pushed commits (GitHub: `before`,
+  `commits`; GitLab: `before`, `commits`, at most 20 of `total_commits_count`). When the list's last commit is
+  `before` or one of them, the commits after it join the list without a tracker call.
+- **A gap** (a lost delivery, a GitLab push of more than 20 commits, a GitHub push of 2048 or more) is filled by
+  one compare request from the list's last commit to the pushed head (`compare`, docs/adapters.md).
+- **The scheduled pass** makes the same one compare to the main branch's head for each repository whose listing or
+  reconcile is due, before it moves the `tested` tag: a polled repository and a lost delivery are caught that way.
+- **The client's report.** `flowee.py push` reports what it pushed to the main branch (`POST /v1/pushed`) and
+  `handoff` carries the ticket's commits and those after them (`pushed`, docs/api.md), so a workspace without
+  webhooks has its list without waiting for the scheduled pass.
+- **When `commitsOnMain` finds no fresh commit** it makes the one compare before it refuses `no_commits` (a push by
+  hand or by a client that does not report).
+
+**Start-up.** A repository without a list starts it at the `tested` tag with one compare from the tag to the head;
+without a tag (or without the tested-tag feature) it starts at the main branch's head (one commit read, `tip`,
+docs/adapters.md), and older commits are not in it. A hand-over's report that reaches back before the list's first
+commit puts those commits in front of it, so a ticket whose commits were pushed before the list started is handed
+over whole.
+
+**Restart.** When one compare cannot give the gap (more than 250 commits on GitHub, or the main branch was rewritten
+so the list's last commit is no ancestor of the head), the list starts again at the head and the owner gets one
+notice naming the repository, e.g. `The commits of app (acme/app) before 1a2b3c4 could not be read in one request
+(too many, or main was rewritten): Flowee's list of them starts again there, and the tested tag waits until the
+tickets being tested now are done.` With the tested-tag feature on, Flowee remembers the repository's tickets that
+are in an untested state at that moment; the tag stays where it is until each of them has left the untested states
+(or closed), then moves over the new list. Such a ticket's commits from before the restart are not in the list.
+
+A tested tag that cannot be moved (a tracker error) never fails the command or delivery that moved it: the error is
+logged, and the owner gets one notice (`The tested tag of <name> could not be moved: <message>`) until a move of that
+repository works again.
 
 ## Tracker calls (from the counting tests in `test/hooks.test.ts`)
 

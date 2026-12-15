@@ -21,7 +21,16 @@ docs/self-hosting.md).
 Required: `issue`, `openIssues`, `create`, `update` (labels, assignees, open/closed with reason, title, body; one
 write), `comment`, `comments`, `commits(branch, since)` (oldest first, first line only; at most `MAX_COMMITS` = 1000, ten pages of 100: one more is
 refused with `422 too_many_commits` in one sentence instead of running into the platform's subrequest limit, on
-GitHub and GitLab alike), `contains(base, head)`.
+GitHub and GitLab alike; the core does not call it), `compare(base, head)`, `tip(branch)`, `contains(base, head)`.
+`tip(branch)` is the head commit of a branch (sha and subject) or null, one commit and never a listing (GitHub:
+`GET /repos/{r}/commits/{branch}`; GitLab: `GET /projects/:id/repository/commits/:branch`): where the list of the
+main branch's commits starts when nothing names its first commit.
+`compare(base, head)` gives the commits after the sha `base` up to `head` (a sha or a branch), oldest first, from ONE
+request, or null when one request cannot give them all (too many) or `base` is no ancestor of `head`. GitHub:
+`GET /repos/{r}/compare/{base}...{head}` (up to 250 commits; null on a 404, a `status` other than `ahead` or
+`identical`, or fewer `commits` than `total_commits`); GitLab: docs/gitlab.md. It is the only way the core reads the
+main branch's history: Flowee keeps its own list of the main branch's commits and fills gaps with it
+(docs/webhooks.md, "The main branch's commits").
 Errors are `Fail`s: `404 not_found` for a missing issue, `502 <tracker>` naming the write that failed, `503
 rate_limited` when the tracker's rate limit asks for more than a two-second wait (a shorter `Retry-After` is waited
 out once).
