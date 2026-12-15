@@ -66,8 +66,12 @@ class Remote(unittest.TestCase):
         os.environ["FLOWEE_CONFIG"] = str(cfg)
         flowee._config = None
         self.saved = flowee.git, flowee.last_gates
+        # handoff fetches origin: outside any repository it carries no `pushed` and touches no real clone
+        self.cwd = os.getcwd()
+        os.chdir(self.d)
 
     def tearDown(self):
+        os.chdir(self.cwd)
         flowee.git, flowee.last_gates = self.saved
         os.environ.clear()
         os.environ.update(self.env)
@@ -374,7 +378,8 @@ class Waker(Remote):
 
     def test_without_waker_nothing_is_called_and_stdout_is_unchanged(self):
         self.conf(waker=False)
-        real, flowee.subprocess.run = flowee.subprocess.run, lambda *a, **k: self.fail(f"subprocess {a}")
+        real = flowee.subprocess.run
+        flowee.subprocess.run = lambda a, *r, **k: real(a, *r, **k) if a[0] == "git" else self.fail(f"subprocess {a}")
         try:
             rc, out, err = self.handoff(self.W12)
         finally:
@@ -799,6 +804,63 @@ class GitSteps(unittest.TestCase):
         finally:
             s.srv.shutdown()
             s.srv.server_close()
+
+    def serve(self):
+        """A stand-in API and a configuration outside the clone, so the working tree stays clean for the rebase."""
+        s = Server()
+        self.addCleanup(s.srv.server_close)
+        self.addCleanup(s.srv.shutdown)
+        (self.d / "conf.toml").write_text(f'url = "{s.url}"\ninstance = "dev1"\nmain_branch = "main"\n[[gates]]\nname = "one"\ncmd = ["true"]\n')
+        os.environ.update(FLOWEE_CONFIG=str(self.d / "conf.toml"), FLOWEE_TOKEN="t")
+        flowee._config = None
+        return s
+
+    def test_push_reports_the_pushed_commits_and_a_failed_report_keeps_exit_0(self):
+        s = self.serve()
+        os.chdir(self.d / "b")
+        before = self.g("rev-parse", "HEAD").strip()
+        for k in (1, 2):
+            (self.d / "b/h").write_text(f"{k}\n")
+            self.green()
+            with contextlib.redirect_stdout(io.StringIO()):
+                flowee.cmd_commit(6, f"feat(x): step {k}", ["h"])
+        shas = self.g("log", "--reverse", "--format=%H", f"{before}..HEAD").split()
+        rc, _, err = call("push")
+        self.assertEqual((rc, err), (0, ""))
+        self.assertEqual([(g["method"], g["path"], g["body"]) for g in s.got], [("POST", "/v1/pushed", {
+            "origin": str(self.d / "origin.git"), "before": before,
+            "commits": [{"sha": shas[0], "subject": "feat(x): step 1 (#6)"}, {"sha": shas[1], "subject": "feat(x): step 2 (#6)"}]})])
+        s.replies["/v1/pushed"] = [(400, {"ok": False, "error": "bad_request", "message": "No."})]
+        for k in (3, 4):
+            if k == 4:
+                os.environ.pop("FLOWEE_CONFIG")
+                flowee._config = None
+            (self.d / "b/h").write_text(f"{k}\n")
+            self.green()
+            with contextlib.redirect_stdout(io.StringIO()):
+                flowee.cmd_commit(6, f"feat(x): step {k}", ["h"])
+            rc, out, err = call("push")
+            self.assertEqual((rc, out.startswith("pushed 1 commit(s)")), (0, True))
+            self.assertEqual(err, "report skipped: bad_request: No." if k == 3 else "report skipped: set FLOWEE_URL or `url` in .flowee.toml")
+        self.assertEqual(self.g("ls-remote", "origin", "refs/heads/main").split()[0], self.g("rev-parse", "HEAD").strip())
+
+    def test_handoff_carries_the_tickets_commits_on_main(self):
+        s = self.serve()
+        os.chdir(self.d / "a")
+        start = self.g("rev-parse", "HEAD").strip()
+        for msg in ("fix(x): five (#5)", "fix(x): other (#25)", "fix(x): five again (#5)"):
+            (self.d / "a/f").write_text(msg)
+            self.g("commit", "-q", "-S", "-am", msg)
+        self.g("push", "-q", "origin", "HEAD:main")
+        on_main = [dict(zip(("sha", "subject"), x.split("\t"))) for x in self.g("log", "--reverse", "--format=%H%x09%s", f"{start}..HEAD").splitlines()]
+        (self.d / "a/f").write_text("local\n")
+        self.g("commit", "-q", "-S", "-am", "fix(x): not pushed (#5)")
+        call("handoff", "5", stdin="done")
+        call("handoff", "7", stdin="done")
+        self.assertEqual([g["body"] for g in s.got], [
+            {"n": 5, "comment": "done", "pushed": {"before": start, "commits": on_main}},
+            {"n": 7, "comment": "done"}])
+        self.assertEqual(len(on_main), 3)
 
     def test_push_refuses_a_commit_without_ticket(self):
         os.chdir(self.d / "b")

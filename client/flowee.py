@@ -4,7 +4,7 @@
 Remote commands (comments and bodies come on stdin):
   whoami | queue | show N | next | heartbeat N | release N | file TITLE [--repo ALIAS]
   N is a ticket: 12, or alias#12 in a workspace with several repositories
-  developer  handoff N
+  developer  handoff N    (with `pushed`: the ticket's commits on the main branch and those after them, when known)
   tester     pass N [--owner-check] | fail N           (build = HEAD, gates from `flowee.py gates`)
   dev/tester stuck N
   board      triage N | spec N [--title T] | sendback N | rework N | retest N | escalate N
@@ -28,7 +28,9 @@ Local commands:
   gates                 run the gates of .flowee.toml on the working tree, one log per step, stop at the first failure
   commit N MSG [PATH…]  signed one-line commit `MSG (#N)` (`MSG (alias#N)`); refused unless the gates passed on exactly this tree
   push                  fetch origin + signed rebase onto the main branch, push to origin; a rejected push is retried;
-                        on a ticket branch: push that branch (fast-forward only), never the main branch
+                        on a ticket branch: push that branch (fast-forward only), never the main branch;
+                        then reports the commits pushed to the main branch (POST /v1/pushed; a failed report is one
+                        stderr line `report skipped: …`, push still exits 0)
   busy                  'busy' (exit 2) when uncommitted changes younger than busy_hours exist, else 'idle'
   lock NAME             take the machine-wide lock NAME (a test VM, an emulator) for this clone's agent; exit 2 with
                         the holder and the age while another agent holds it; again by the holder: its age restarts;
@@ -469,14 +471,42 @@ def cmd_push(tries=3):
         if not mine:
             print("nothing to push")
             return 0
+        before = git("rev-parse", "FETCH_HEAD")
         r = subprocess.run(["git", *git_config(), "push", "-q", "origin", f"HEAD:{branch}"], capture_output=True, text=True)
         if r.returncode == 0:
             print(f"pushed {len(mine)} commit(s), {branch} is {git('rev-parse', '--short', 'HEAD')}")
+            report(before, [line.split("\t", 2) for line in reversed(mine)])
             return 0
         if not re.search(r"rejected|fetch first|non-fast-forward", r.stderr):
             raise RuntimeError(f"push failed: {r.stderr.strip()[:400]}")
         print(f"push rejected ({branch} moved), rebasing again ({attempt + 1}/{tries})", file=sys.stderr)
     raise RuntimeError("push rejected three times")
+
+
+def report(before, mine):
+    """Tells Flowee which commits reached the main branch; a failure never changes push's outcome."""
+    try:
+        api("POST", "/v1/pushed", {"origin": git("remote", "get-url", "origin"), "before": before,
+                                   "commits": [{"sha": sha, "subject": subj} for sha, _, subj in mine]})
+    except (Refused, RuntimeError) as e:
+        print(f"report skipped: {e}", file=sys.stderr)
+
+
+def pushed(n):
+    """handoff's `pushed`: the ticket's commits on the main branch and those after them; None without or on a git failure."""
+    try:
+        git(*git_config(), "fetch", "-q", "origin", main_branch())
+        s = suffix(n)
+        mine = [x[:40] for x in git("log", "--format=%H%x09%s", "--fixed-strings", f"--grep={s}", "FETCH_HEAD").splitlines() if x.endswith(s)]
+        if not mine:
+            return None
+        before = git("rev-parse", f"{mine[-1]}^")
+        lines = git("log", "--reverse", "--format=%H%x09%s", f"{before}..FETCH_HEAD").splitlines()
+    except Refused:
+        return None
+    if len(lines) > 250:
+        return None
+    return {"before": before, "commits": [{"sha": x[:40], "subject": x[41:]} for x in lines]}
 
 
 def cmd_busy(now=None):
@@ -805,7 +835,10 @@ def main(argv):
         out = api("POST", "/v1/merge", {"n": num()})
     elif c in ("release", "handoff", "stuck", "sendback", "rework", "retest", "escalate", "approve", "drop",
                "postpone", "resume", "unobtainable", "needsamples", "checked"):
-        out = api("POST", f"/v1/{c}", {"n": num(), "comment": stdin_text()})
+        body = {"n": num(), "comment": stdin_text()}
+        if c == "handoff" and (p := pushed(num())):
+            body["pushed"] = p
+        out = api("POST", f"/v1/{c}", body)
     else:
         raise Refused(f"unknown command {c}; see --help")
     out.pop("ok", None)
